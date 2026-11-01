@@ -1,0 +1,306 @@
+using Microsoft.EntityFrameworkCore;
+using QuanLyDuAn.Api.Models;
+
+namespace QuanLyDuAn.Api.Data;
+
+/// Mapping bám sát <c>database/001_init.sql</c>: tên bảng, cột, khóa chính,
+/// khóa ngoại (kể cả khóa ngoại composite) và index đều giữ nguyên theo SQL.
+/// </summary>
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+    public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<TaskStatusHistory> TaskStatusHistories => Set<TaskStatusHistory>();
+    public DbSet<Sprint> Sprints => Set<Sprint>();
+    public DbSet<GitHubRepository> GitHubRepositories => Set<GitHubRepository>();
+    public DbSet<GitHubDelivery> GitHubDeliveries => Set<GitHubDelivery>();
+    public DbSet<GitHubCommit> GitHubCommits => Set<GitHubCommit>();
+    public DbSet<GitHubPush> GitHubPushes => Set<GitHubPush>();
+    public DbSet<TaskCommit> TaskCommits => Set<TaskCommit>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<User>(e =>
+        {
+            e.ToTable("users");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Email).HasMaxLength(254).IsRequired();
+            e.Property(x => x.FullName).HasMaxLength(120).IsRequired();
+            e.Property(x => x.PasswordHash).IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            // ux_users_email là UNIQUE INDEX theo biểu thức lower(trim(email)) — EF Core 10
+            // không biểu đạt được index biểu thức, nên index này do 001_init.sql tạo.
+            // Email luôn được chuẩn hoá (trim + lower) trước khi lưu nên tính duy nhất vẫn đúng.
+            e.HasIndex(x => x.Email).HasDatabaseName("ix_users_email_lookup");
+        });
+
+        b.Entity<Session>(e =>
+        {
+            e.ToTable("sessions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.TokenHash).HasColumnType("char(64)").IsRequired();
+            e.Property(x => x.CsrfHash).HasColumnType("char(64)").IsRequired();
+            e.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            e.Property(x => x.RevokedAt).HasColumnName("revoked_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => x.UserId).HasDatabaseName("ix_sessions_user_id");
+            e.HasOne(x => x.User).WithMany(u => u.Sessions).HasForeignKey(x => x.UserId);
+        });
+
+        b.Entity<Workspace>(e =>
+        {
+            e.ToTable("workspaces");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        });
+
+        b.Entity<WorkspaceMember>(e =>
+        {
+            e.ToTable("workspace_members");
+            e.HasKey(x => new { x.WorkspaceId, x.UserId });
+            e.Property(x => x.Role).HasMaxLength(20).IsRequired();
+            e.Property(x => x.JoinedAt).HasColumnName("joined_at");
+            e.HasIndex(x => x.UserId).HasDatabaseName("ix_workspace_members_user_id");
+            e.HasOne(x => x.Workspace).WithMany(w => w.Members).HasForeignKey(x => x.WorkspaceId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+        });
+
+        b.Entity<Project>(e =>
+        {
+            e.ToTable("projects");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Code).HasMaxLength(10).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Description).IsRequired();
+            e.Property(x => x.NextTaskNumber).HasColumnName("next_task_number");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => new { x.WorkspaceId, x.Code }).IsUnique().HasDatabaseName("ix_projects_workspace_id_code");
+            e.HasAlternateKey(x => new { x.Id, x.WorkspaceId }).HasName("ux_projects_id_workspace_id");
+            e.HasOne(x => x.Workspace).WithMany(w => w.Projects).HasForeignKey(x => x.WorkspaceId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        });
+
+        b.Entity<ProjectMember>(e =>
+        {
+            e.ToTable("project_members");
+            e.HasKey(x => new { x.ProjectId, x.UserId });
+            e.Property(x => x.Role).HasMaxLength(20).IsRequired();
+            e.Property(x => x.JoinedAt).HasColumnName("joined_at");
+            e.HasIndex(x => x.UserId).HasDatabaseName("ix_project_members_user_id");
+            // FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id)
+            e.HasOne(x => x.Project).WithMany(p => p.Members)
+                .HasForeignKey(x => new { x.ProjectId, x.WorkspaceId })
+                .HasPrincipalKey(p => new { p.Id, p.WorkspaceId });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+            // FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_members(workspace_id, user_id)
+            e.HasOne<WorkspaceMember>()
+                .WithMany()
+                .HasForeignKey(x => new { x.WorkspaceId, x.UserId })
+                .HasPrincipalKey(w => new { w.WorkspaceId, w.UserId });        });
+
+        b.Entity<Sprint>(e =>
+        {
+            e.ToTable("sprints");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Goal).IsRequired();
+            e.Property(x => x.StartDate).HasColumnName("start_date").HasColumnType("date");
+            e.Property(x => x.EndDate).HasColumnName("end_date").HasColumnType("date");
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_sprints_project_id");
+            // ux_sprints_one_active ON sprints(project_id) WHERE status = 'active'
+            e.HasIndex(x => x.ProjectId).IsUnique().HasDatabaseName("ux_sprints_one_active")
+                .HasFilter("status = 'active'");
+            e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_sprints_id_project_id");
+            e.HasOne(x => x.Project).WithMany(p => p.Sprints).HasForeignKey(x => x.ProjectId);
+        });
+
+        b.Entity<TaskItem>(e =>
+        {
+            e.ToTable("tasks");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Number).IsRequired();
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Description).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Priority).HasMaxLength(10).IsRequired();
+            e.Property(x => x.AssigneeId).HasColumnName("assignee_id");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.DueAt).HasColumnName("due_at");
+            e.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.Version).IsRequired();
+            e.HasIndex(x => new { x.ProjectId, x.Number }).IsUnique().HasDatabaseName("ix_tasks_project_id_number");
+            e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_tasks_id_project_id");
+            e.HasIndex(x => new { x.ProjectId, x.Status }).HasDatabaseName("ix_tasks_project_status");
+            e.HasIndex(x => x.SprintId).HasDatabaseName("ix_tasks_sprint_id");
+            e.HasIndex(x => x.AssigneeId).HasDatabaseName("ix_tasks_assignee_id");
+            e.HasOne(x => x.Project).WithMany(p => p.Tasks).HasForeignKey(x => x.ProjectId);
+            // FOREIGN KEY (sprint_id, project_id) REFERENCES sprints(id, project_id)
+            e.HasOne(x => x.Sprint).WithMany().HasForeignKey(x => new { x.SprintId, x.ProjectId })
+                .HasPrincipalKey(s => new { s.Id, s.ProjectId });
+            // FOREIGN KEY (project_id, assignee_id) REFERENCES project_members(project_id, user_id)
+            e.HasOne(x => x.AssigneeMembership).WithMany()
+                .HasForeignKey(x => new { x.ProjectId, x.AssigneeId })
+                .HasPrincipalKey(m => new { m.ProjectId, m.UserId });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        });
+
+        b.Entity<TaskStatusHistory>(e =>
+        {
+            e.ToTable("task_status_history");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ChangedBy).HasColumnName("changed_by");
+            e.Property(x => x.OldStatus).HasColumnName("old_status").HasMaxLength(20).IsRequired();
+            e.Property(x => x.NewStatus).HasColumnName("new_status").HasMaxLength(20).IsRequired();
+            e.Property(x => x.ChangedAt).HasColumnName("changed_at");
+            e.HasIndex(x => new { x.TaskId, x.ChangedAt }).HasDatabaseName("ix_task_history_task_time");
+            e.HasOne(x => x.Task).WithMany(t => t.StatusHistory).HasForeignKey(x => x.TaskId);
+            e.HasOne(x => x.ChangedByUser).WithMany().HasForeignKey(x => x.ChangedBy);
+        });
+
+        b.Entity<GitHubRepository>(e =>
+        {
+            e.ToTable("github_repositories");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.InstallationId).HasColumnName("installation_id");
+            e.Property(x => x.GitHubRepositoryId).HasColumnName("github_repository_id");
+            e.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(250).IsRequired();
+            e.Property(x => x.HtmlUrl).HasColumnName("html_url").IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.ConnectedBy).HasColumnName("connected_by");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => x.ProjectId).IsUnique().HasDatabaseName("ux_github_repositories_project_id");
+            e.HasIndex(x => x.GitHubRepositoryId).IsUnique().HasDatabaseName("ux_github_repositories_github_repository_id");
+            e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_github_repositories_id_project_id");
+            e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ConnectedBy);
+        });
+
+        b.Entity<GitHubDelivery>(e =>
+        {
+            e.ToTable("github_deliveries");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DeliveryId).HasColumnName("delivery_id").HasMaxLength(100).IsRequired();
+            e.Property(x => x.RepositoryId).HasColumnName("repository_id");
+            e.Property(x => x.EventType).HasColumnName("event_type").HasMaxLength(40).IsRequired();
+            e.Property(x => x.ProcessedAt).HasColumnName("processed_at");
+            e.HasIndex(x => x.DeliveryId).IsUnique().HasDatabaseName("ux_github_deliveries_delivery_id");
+            e.HasAlternateKey(x => new { x.Id, x.RepositoryId }).HasName("ux_github_deliveries_id_repository_id");
+            e.HasOne(x => x.Repository).WithMany(r => r.Deliveries).HasForeignKey(x => x.RepositoryId);
+        });
+
+        b.Entity<GitHubCommit>(e =>
+        {
+            e.ToTable("github_commits");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.RepositoryId).HasColumnName("repository_id");
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.Sha).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Message).IsRequired();
+            e.Property(x => x.AuthorName).HasColumnName("author_name").HasMaxLength(200);
+            e.Property(x => x.CommittedAt).HasColumnName("committed_at");
+            e.Property(x => x.HtmlUrl).HasColumnName("html_url").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => new { x.RepositoryId, x.Sha }).IsUnique().HasDatabaseName("ux_github_commits_repository_id_sha");
+            e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_github_commits_id_project_id");
+            e.HasIndex(x => new { x.ProjectId, x.CommittedAt }).HasDatabaseName("ix_github_commits_project_time");
+            e.HasOne(x => x.Repository).WithMany(r => r.Commits)
+                .HasForeignKey(x => new { x.RepositoryId, x.ProjectId })
+                .HasPrincipalKey(r => new { r.Id, r.ProjectId });
+        });
+
+        b.Entity<GitHubPush>(e =>
+        {
+            e.ToTable("github_pushes");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DeliveryId).HasColumnName("delivery_id");
+            e.Property(x => x.RepositoryId).HasColumnName("repository_id");
+            e.Property(x => x.Branch).HasMaxLength(255).IsRequired();
+            e.Property(x => x.BeforeSha).HasColumnName("before_sha").HasMaxLength(40).IsRequired();
+            e.Property(x => x.AfterSha).HasColumnName("after_sha").HasMaxLength(40).IsRequired();
+            e.Property(x => x.IsForced).HasColumnName("is_forced");
+            e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.HasIndex(x => x.DeliveryId).IsUnique().HasDatabaseName("ux_github_pushes_delivery_id");
+            // FOREIGN KEY (delivery_id, repository_id) REFERENCES github_deliveries(id, repository_id)
+            e.HasOne(x => x.Delivery).WithMany()
+                .HasForeignKey(x => new { x.DeliveryId, x.RepositoryId })
+                .HasPrincipalKey(d => new { d.Id, d.RepositoryId });
+            e.HasOne<GitHubRepository>().WithMany().HasForeignKey(x => x.RepositoryId);
+        });
+
+        b.Entity<TaskCommit>(e =>
+        {
+            e.ToTable("task_commits");
+            e.HasKey(x => new { x.TaskId, x.CommitId });
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.LinkedBy).HasColumnName("linked_by");
+            e.Property(x => x.LinkedAt).HasColumnName("linked_at");
+            e.HasIndex(x => x.CommitId).HasDatabaseName("ix_task_commits_commit_id");
+            // FOREIGN KEY (task_id, project_id) REFERENCES tasks(id, project_id)
+            e.HasOne(x => x.Task).WithMany(t => t.TaskCommits)
+                .HasForeignKey(x => new { x.TaskId, x.ProjectId })
+                .HasPrincipalKey(t => new { t.Id, t.ProjectId });
+            // FOREIGN KEY (commit_id, project_id) REFERENCES github_commits(id, project_id)
+            e.HasOne(x => x.Commit).WithMany(c => c.TaskCommits)
+                .HasForeignKey(x => new { x.CommitId, x.ProjectId })
+                .HasPrincipalKey(c => new { c.Id, c.ProjectId });
+        });
+
+        ApplySnakeCaseColumns(b);
+    }
+
+    /// 001_init.sql tạo cột theo quy ước snake_case (id, email, full_name...).
+    /// EF Core mặc định lấy đúng tên property nên sinh SQL "u"."Id" — không tồn tại trong Postgres.
+    /// Hàm này đặt lại tên cột cho mọi property chưa được map thủ công.
+    private static void ApplySnakeCaseColumns(ModelBuilder b)
+    {
+        foreach (var entity in b.Model.GetEntityTypes())
+        {
+            foreach (var property in entity.GetProperties())
+            {
+                // Tên cột đang dùng mặc định (chưa map thủ công) mới cần chuyển.
+                if (property.GetColumnName() != property.Name) continue;
+                property.SetColumnName(ToSnakeCase(property.Name));
+            }
+        }
+    }
+
+    private static string ToSnakeCase(string name)
+    {
+        var chars = new List<char>(name.Length + 8);
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            if (char.IsUpper(c) && i > 0)
+            {
+                var prev = name[i - 1];
+                var next = i + 1 < name.Length ? name[i + 1] : '\0';
+                if (!char.IsUpper(prev) || (next != '\0' && char.IsLower(next)))
+                    chars.Add('_');
+            }
+            chars.Add(char.ToLowerInvariant(c));
+        }
+        return new string(chars.ToArray());
+    }
+}

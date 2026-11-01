@@ -1,0 +1,93 @@
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using QuanLyDuAn.Api.Data;
+using QuanLyDuAn.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<AccessService>();
+builder.Services.AddScoped<GitHubWebhookService>();
+builder.Services.AddScoped<GitHubClient>();
+builder.Services.AddHttpContextAccessor();
+
+var app = builder.Build();
+
+app.UseMiddleware<SessionMiddleware>();
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    var isPublic = path.Equals("/api/health", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/api/webhooks/", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase);
+
+    try
+    {
+        if (!isPublic && context.User.Identity?.IsAuthenticated != true)
+        {
+            await ApiResults.ErrorAsync(context, 401, "UNAUTHENTICATED", "Bạn cần đăng nhập để tiếp tục.");
+            return;
+        }
+
+        if (IsWriteMethod(context.Request.Method))
+        {
+            // Kiểm tra Origin cho mọi request ghi từ trình duyệt, kể cả đăng nhập/đăng ký.
+            if (!HasSameOrigin(context.Request))
+            {
+                await ApiResults.ErrorAsync(context, 403, "ORIGIN_MISMATCH", "Yêu cầu đến từ nguồn khác không được phép.");
+                return;
+            }
+            // Webhook GitHub không dùng phiên nên không có CSRF token.
+            if (!isPublic)
+            {
+                var csrfHash = context.User.CsrfHash();
+                var provided = context.Request.Headers["X-CSRF-Token"].FirstOrDefault();
+                if (csrfHash is null || !AuthService.CsrfMatches(csrfHash, provided))
+                {
+                    await ApiResults.ErrorAsync(context, 403, "CSRF_INVALID", "Thiếu hoặc sai CSRF token. Tải lại trang và thử lại.");
+                    return;
+                }
+            }
+        }
+
+        await next();
+    }
+    catch (ApiException error)
+    {
+        await ApiResults.ErrorAsync(context, error);
+    }
+    catch (DbUpdateException)
+    {
+        await ApiResults.ErrorAsync(context, 409, "CONFLICT", "Thao tác xung đột với dữ liệu hiện có. Hãy tải lại và thử lại.");
+    }
+});
+
+app.MapControllers();
+
+app.Run();
+
+static bool IsWriteMethod(string method) =>
+    method is "POST" or "PUT" or "PATCH" or "DELETE";
+
+/// Origin phải khớp với host của request, hoặc request không kèm Origin (client không phải trình duyệt).
+/// Nếu cấu hình App:PublicOrigins thì các origin đó cũng được chấp nhận (trường hợp frontend chạy khác cổng).
+static bool HasSameOrigin(HttpRequest request)
+{
+    var origin = request.Headers.Origin.FirstOrDefault();
+    if (string.IsNullOrEmpty(origin)) return true;
+    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+
+    if (string.Equals(uri.Host, request.Host.Host, StringComparison.OrdinalIgnoreCase)
+        && uri.Port == request.Host.Port) return true;
+
+    var allowed = request.HttpContext.RequestServices
+        .GetRequiredService<IConfiguration>()
+        .GetSection("App:PublicOrigins").Get<string[]>() ?? [];
+    return allowed.Any(value => string.Equals(value?.TrimEnd('/'), uri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase));
+}

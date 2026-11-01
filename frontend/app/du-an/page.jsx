@@ -1,0 +1,209 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { api } from '../../lib/api.mjs';
+import { Icon } from '../../components/Icon.jsx';
+import { useSession } from '../../components/SessionProvider.jsx';
+import { useToast } from '../../components/ToastProvider.jsx';
+import { notifyWorkspacesChanged } from '../../lib/events.mjs';
+import Shell from '../../components/Shell.jsx';
+
+export default function ProjectsPage() {
+  const router = useRouter();
+  const { user, loading } = useSession();
+  const { push } = useToast();
+
+  const [workspaces, setWorkspaces] = useState([]);
+  const [rows, setRows] = useState([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [mode, setMode] = useState(null);
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [form, setForm] = useState({ name: '', code: '', description: '' });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      router.replace('/dang-nhap');
+      return;
+    }
+    load();
+  }, [user, loading]);
+
+  const load = async () => {
+    setLoadingData(true);
+    try {
+      const list = await api.get('/workspaces');
+      setWorkspaces(list);
+      setWorkspaceId((current) => (list.some((ws) => ws.id === current) ? current : list[0]?.id ?? ''));
+      const first = list[0];
+      if (first) {
+        const projects = await api.get(`/workspaces/${first.id}/projects`);
+        setRows(projects);
+      } else {
+        setRows([]);
+      }
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setLoadingData(false);
+    }
+  };
+
+  const createWorkspace = async () => {
+    if (!form.name.trim()) return push('Tên không gian làm việc không được để trống.', 'warn');
+    setBusy(true);
+    try {
+      await api.post('/workspaces', { name: form.name.trim() });
+      setForm({ name: '', code: '', description: '' });
+      setMode(null);
+      push('Đã tạo không gian làm việc', 'ok');
+      notifyWorkspacesChanged();
+      load();
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createProject = async () => {
+    if (!/^[A-Z][A-Z0-9]{1,9}$/.test(form.code.trim().toUpperCase())) {
+      return push('Mã dự án phải gồm 2–10 ký tự, bắt đầu bằng chữ in hoa.', 'warn');
+    }
+    if (!form.name.trim()) return push('Tên dự án không được để trống.', 'warn');
+    if (!workspaceId) return push('Chọn không gian làm việc trước khi tạo dự án.', 'warn');
+    setBusy(true);
+    try {
+      await api.post(`/workspaces/${workspaceId}/projects`, {
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+        description: form.description.trim(),
+      });
+      setForm({ name: '', code: '', description: '' });
+      setMode(null);
+      push('Đã tạo dự án', 'ok');
+      load();
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading || !user) return <div className="startup" role="status">Đang mở không gian làm việc…</div>;
+
+  return (
+    <Shell crumbs={[{ label: 'Dự án' }]}>
+      <div className="phead">
+        <div>
+          <h1 className="ptitle">Dự án</h1>
+          <p className="psub">Danh sách dự án bạn được phép truy cập.</p>
+        </div>
+        <div className="pact">
+          <button className="btn btn-s" onClick={() => setMode(mode === 'workspace' ? null : 'workspace')}>
+            <Icon name="plus" size="sm" /> Tạo không gian làm việc
+          </button>
+          <button className="btn btn-p" onClick={() => setMode(mode === 'project' ? null : 'project')}>
+            <Icon name="plus" size="sm" /> Tạo dự án
+          </button>
+        </div>
+      </div>
+
+      {mode === 'workspace' ? (
+        <section className="card">
+          <div className="card-h">
+            <div className="card-t"><Icon name="building" /> Tạo không gian làm việc</div>
+          </div>
+          <div className="card-b col g16">
+            <div className="fgrid">
+              <div className="field full">
+                <label className="lbl" htmlFor="f-ws-name">Tên không gian làm việc<span className="req">*</span></label>
+                <input id="f-ws-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ví dụ: Nhóm học tập CNPM" />
+                <div className="hint">Bạn sẽ là chủ sở hữu không gian này và có thể mời người khác tham gia.</div>
+              </div>
+            </div>
+            <div className="row g8">
+              <button className="btn btn-p" disabled={busy} onClick={createWorkspace}>Tạo không gian làm việc</button>
+              <button className="btn" onClick={() => setMode(null)}>Hủy</button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {mode === 'project' ? (
+        <section className="card">
+          <div className="card-h">
+            <div className="card-t"><Icon name="tasks" /> Tạo dự án</div>
+          </div>
+          <div className="card-b col g16">
+            <div className="fgrid">
+              <div className="field full">
+                <label className="lbl" htmlFor="f-ws">Không gian làm việc<span className="req">*</span></label>
+                <select id="f-ws" className="select" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
+                  {workspaces.length === 0 ? <option value="">Chưa có không gian làm việc</option> : null}
+                  {workspaces.map((ws) => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label className="lbl" htmlFor="f-name">Tên dự án<span className="req">*</span></label>
+                <input id="f-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Tên dự án" />
+              </div>
+              <div className="field">
+                <label className="lbl" htmlFor="f-code">Mã dự án<span className="req">*</span></label>
+                <input id="f-code" className="input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="DA" />
+                <div className="hint">Chữ in hoa + số, ví dụ <b>DA</b>. Mã này tiền tố cho task (DA-001).</div>
+              </div>
+              <div className="field full">
+                <label className="lbl" htmlFor="f-desc">Mô tả</label>
+                <textarea id="f-desc" className="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </div>
+            </div>
+            <div className="row g8">
+              <button className="btn btn-p" disabled={busy || workspaces.length === 0} onClick={createProject}>Tạo dự án</button>
+              <button className="btn" onClick={() => setMode(null)}>Hủy</button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {loadingData ? (
+        <div className="col g16" aria-busy="true">
+          <div className="skel" style={{ height: 30, width: 260 }} />
+          <div className="card"><div className="card-b col g12"><div className="skel" /><div className="skel" style={{ width: '90%' }} /><div className="skel" style={{ width: '70%' }} /></div></div>
+        </div>
+      ) : rows.length === 0 && workspaces.length === 0 ? (
+        <section className="card">
+          <div className="empty">
+            <div className="ei"><Icon name="inbox" size="lg" /></div>
+            <h3>Chưa có dự án</h3>
+            <p>Tạo không gian làm việc và dự án đầu tiên để bắt đầu quản lý công việc.</p>
+            <button className="btn btn-p mt8" onClick={() => setMode('project')}>Tạo dự án</button>
+          </div>
+        </section>
+      ) : (
+        <div className="grid3">
+          {rows.map((project) => (
+            <Link key={project.id} href={`/du-an/${project.id}`} className="card" style={{ color: 'inherit', textDecoration: 'none' }}>
+              <div className="card-h">
+                <div className="card-t">
+                  <Icon name="tasks" />
+                  <span className="tagp">{project.code}</span>
+                </div>
+                <span className={`badge ${project.role === 'manager' ? 'b-info' : 'b-neu'}`}>
+                  {project.role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}
+                </span>
+              </div>
+              <div className="card-b">
+                <div className="strong lg ell">{project.name}</div>
+                <p className="small muted clamp2 mt4">{project.description || 'Chưa có mô tả.'}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Shell>
+  );
+}

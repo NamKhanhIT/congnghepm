@@ -1,0 +1,16 @@
+# Chuẩn hóa line ending để mọi dev (Windows/macOS/Linux) không sinh conflict
+# khi cùng đẩy lên nhánh develop.
+* text=auto eol=lf
+
+# File Windows không nên bị đổi line ending.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Ảnh nhị phân.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
