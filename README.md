@@ -7,6 +7,13 @@ Quản lý không gian làm việc, dự án, công việc (task), sprint, thàn
 - `database/`: schema PostgreSQL (14 bảng) và hướng dẫn áp dụng.
 - `scripts/`: bộ kiểm thử API tự động và công cụ chẩn đoán.
 
+## Nhánh và quy trình Git
+
+- `main`: bản ổn định, **không đẩy trực tiếp** — chỉ merge từ `develop` qua Pull Request có duyệt.
+- `develop`: nhánh tích hợp, các dev đẩy vào đây.
+
+Chi tiết cho dev mới (clone, commit, tạo PR, quy tắc bảo mật) xem [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md).
+
 ## Chạy trên máy
 
 Cần Node.js 20+ và .NET SDK 10. Mở hai terminal.
