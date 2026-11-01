@@ -20,6 +20,41 @@ public class ProjectsController : ControllerBase
         _access = access;
     }
 
+    [HttpGet]
+    /// Danh sách dự án người dùng được phép truy cập, kèm số liệu công việc để dựng màn "Tổng quan".
+    public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> List(CancellationToken ct)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        var now = DateTimeOffset.UtcNow;
+
+        var rows = await (
+            from pm in _db.ProjectMembers.AsNoTracking()
+            join p in _db.Projects.AsNoTracking() on pm.ProjectId equals p.Id
+            join w in _db.Workspaces.AsNoTracking() on p.WorkspaceId equals w.Id
+            where pm.UserId == userId
+            select new
+            {
+                p.Id,
+                p.WorkspaceId,
+                WorkspaceName = w.Name,
+                p.Code,
+                p.Name,
+                p.Description,
+                Role = pm.Role,
+                TotalTasks = _db.Tasks.Count(t => t.ProjectId == p.Id),
+                DoneTasks = _db.Tasks.Count(t => t.ProjectId == p.Id && t.Status == "done"),
+                OverdueTasks = _db.Tasks.Count(t => t.ProjectId == p.Id && t.Status != "done" && t.DueAt != null && t.DueAt < now),
+                MyTasks = _db.Tasks.Count(t => t.ProjectId == p.Id && t.AssigneeId == userId && t.Status != "done")
+            })
+            .OrderBy(x => x.Name)
+            .ToListAsync(ct);
+
+        var items = rows.Select(x => new ProjectSummaryDto(
+            x.Id, x.WorkspaceId, x.WorkspaceName, x.Code, x.Name, x.Description, x.Role,
+            x.TotalTasks, x.DoneTasks, x.OverdueTasks, x.MyTasks)).ToList();
+        return Ok(items);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProjectDto>> Get(Guid id, CancellationToken ct)
     {
@@ -95,5 +130,42 @@ public class ProjectsController : ControllerBase
         await _db.SaveChangesAsync(ct);
 
         return Ok(new ProjectMemberDto(target.Id, target.FullName, target.Email, role));
+    }
+
+    [HttpDelete("{id:guid}/members/{userId:guid}")]
+    /// Gỡ thành viên khỏi dự án. Người bị gỡ mất quyền truy cập ngay ở request kế tiếp.
+    public async Task<ActionResult> RemoveMember(Guid id, Guid userId, CancellationToken ct)
+    {
+        var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();
+        await _access.RequireProjectManagerAsync(id, currentUserId, ct);
+
+        var membership = await _db.ProjectMembers
+            .FirstOrDefaultAsync(m => m.ProjectId == id && m.UserId == userId, ct);
+        if (membership is null)
+            throw ApiException.NotFound("Người dùng này không phải thành viên của dự án.");
+
+        // Không cho trưởng dự án tự gỡ mình khi đó là trưởng duy nhất,
+        // nếu không dự án sẽ không còn ai quản lý được.
+        if (membership.Role == "manager")
+        {
+            var otherManagers = await _db.ProjectMembers
+                .AnyAsync(m => m.ProjectId == id && m.Role == "manager" && m.UserId != userId, ct);
+            if (!otherManagers)
+                throw ApiException.Conflict("LAST_MANAGER", "Dự án phải còn ít nhất một trưởng dự án.");
+        }
+
+        // Công việc đang giao cho người bị gỡ phải được trả về trạng thái "chưa giao"
+        // trước khi xoá thành viên, vì khóa ngoại (project_id, assignee_id) tham chiếu tới
+        // bảng thành viên dự án. Công việc vẫn giữ nguyên trong dự án.
+        var affectedTasks = await _db.Tasks
+            .Where(t => t.ProjectId == id && t.AssigneeId == userId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(t => t.AssigneeId, (Guid?)null)
+                .SetProperty(t => t.UpdatedAt, DateTimeOffset.UtcNow)
+                .SetProperty(t => t.Version, t => t.Version + 1), ct);
+
+        _db.ProjectMembers.Remove(membership);
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
     }
 }

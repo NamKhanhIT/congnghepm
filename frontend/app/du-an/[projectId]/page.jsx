@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { use, useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../../../lib/api.mjs';
 import { Icon } from '../../../components/Icon.jsx';
 import Shell from '../../../components/Shell.jsx';
@@ -9,6 +10,7 @@ import TaskBoard from '../../../components/TaskBoard.jsx';
 import { useSession } from '../../../components/SessionProvider.jsx';
 import { useToast } from '../../../components/ToastProvider.jsx';
 import {
+  allowedTransitions,
   avatarClass,
   dueMeta,
   formatDateTime,
@@ -16,6 +18,8 @@ import {
   priorityMeta,
   PROJECT_ROLES,
   statusMeta,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
 } from '../../../lib/constants.mjs';
 
 const VIEWS = [
@@ -25,6 +29,8 @@ const VIEWS = [
   { value: 'members', label: 'Thành viên', icon: 'users' },
   { value: 'github', label: 'GitHub', icon: 'link' },
 ];
+
+const EMPTY_FILTERS = { status: '', assignee: '', priority: '', sprint: '', q: '' };
 
 export default function ProjectPage({ params }) {
   const router = useRouter();
@@ -54,6 +60,11 @@ export default function ProjectPage({ params }) {
   const [memberPick, setMemberPick] = useState('');
   const [memberRole, setMemberRole] = useState('member');
   const [busy, setBusy] = useState(false);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+
+  // Nội dung chỉnh sửa task đang mở trong drawer.
+  const [editForm, setEditForm] = useState(null);
+  const [editError, setEditError] = useState('');
 
   const load = useCallback(async () => {
     setLoadingData(true);
@@ -114,6 +125,32 @@ export default function ProjectPage({ params }) {
   }, [openTaskId, tasks]);
 
   const canManage = project?.role === 'manager';
+
+  // Chỉ hiện các lựa chọn đổi trạng thái mà server thực sự cho phép.
+  const nextStatuses = useMemo(
+    () => (openTask ? allowedTransitions(openTask.status, canManage) : []),
+    [openTask, canManage],
+  );
+
+  // Lọc danh sách công việc theo các tiêu chí của AC US-06.
+  const filteredTasks = useMemo(() => {
+    const keyword = filters.q.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (filters.status && task.status !== filters.status) return false;
+      if (filters.priority && task.priority !== filters.priority) return false;
+      if (filters.assignee === 'none' && task.assigneeId) return false;
+      if (filters.assignee && filters.assignee !== 'none' && task.assigneeId !== filters.assignee) return false;
+      if (filters.sprint === 'none' && task.sprintId) return false;
+      if (filters.sprint && filters.sprint !== 'none' && task.sprintId !== filters.sprint) return false;
+      if (keyword) {
+        const haystack = `${task.code} ${task.title} ${task.description ?? ''}`.toLowerCase();
+        if (!haystack.includes(keyword)) return false;
+      }
+      return true;
+    });
+  }, [tasks, filters]);
+
+  const hasFilters = Object.values(filters).some((value) => value !== '');
 
   const changeStatus = async (task, next) => {
     try {
@@ -186,9 +223,15 @@ export default function ProjectPage({ params }) {
   };
 
   const completeSprint = async (sprint) => {
+    const remaining = tasks.filter((task) => task.sprintId === sprint.id && task.status !== 'done');
     try {
       await api.post(`/sprints/${sprint.id}/complete`);
-      push('Đã hoàn thành sprint', 'ok');
+      push(
+        remaining.length > 0
+          ? `Đã kết thúc sprint. ${remaining.length} việc chưa xong vẫn được giữ lại để chuyển sang sprint sau.`
+          : 'Đã kết thúc sprint',
+        'ok',
+      );
       load();
     } catch (error) {
       push(error.message, 'err');
@@ -215,6 +258,61 @@ export default function ProjectPage({ params }) {
       load();
     } catch (error) {
       push(error.message, 'err');
+    }
+  };
+
+  const removeMember = async (member) => {
+    try {
+      await api.delete(`/projects/${projectId}/members/${member.userId}`);
+      push(`Đã gỡ ${member.fullName} khỏi dự án`, 'ok');
+      load();
+    } catch (error) {
+      push(error.message, 'err');
+    }
+  };
+
+  const openEdit = (task) => {
+    setEditError('');
+    setEditForm({
+      title: task.title,
+      description: task.description ?? '',
+      priority: task.priority,
+      assigneeId: task.assigneeId ?? '',
+      dueAt: task.dueAt ? new Date(task.dueAt).toISOString().slice(0, 16) : '',
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editForm || !openTask) return;
+    if (!editForm.title.trim()) {
+      setEditError('Tiêu đề công việc không được để trống.');
+      return;
+    }
+    setBusy(true);
+    setEditError('');
+    try {
+      const body = {
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+        version: openTask.version,
+      };
+      // Ưu tiên, người phụ trách và hạn chót chỉ trưởng dự án được sửa.
+      if (canManage) {
+        body.priority = editForm.priority;
+        body.assigneeId = editForm.assigneeId || null;
+        body.clearAssignee = !editForm.assigneeId;
+        body.dueAt = editForm.dueAt ? new Date(editForm.dueAt).toISOString() : null;
+        body.clearDueDate = !editForm.dueAt;
+      }
+      const updated = await api.patch(`/tasks/${openTask.id}`, body);
+      setTasks((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setEditForm(null);
+      push('Đã lưu công việc', 'ok');
+    } catch (error) {
+      // Giữ nguyên dữ liệu đang nhập khi lỗi, không báo thành công giả.
+      setEditError(error.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -247,6 +345,9 @@ export default function ProjectPage({ params }) {
     );
   }
 
+  const backlog = tasks.filter((task) => !task.sprintId);
+  const sprintName = (id) => sprints.find((sprint) => sprint.id === id)?.name ?? null;
+
   return (
     <Shell crumbs={[{ label: 'Dự án' }, { label: project.code }, { label: project.name }]}>
       <div className="phead">
@@ -269,6 +370,7 @@ export default function ProjectPage({ params }) {
           <button key={item.value} role="tab" aria-selected={view === item.value} className={`tab${view === item.value ? ' on' : ''}`} onClick={() => setView(item.value)}>
             <Icon name={item.icon} size="sm" /> {item.label}
             {item.value === 'kanban' ? <span className="cnt">{tasks.length}</span> : null}
+            {item.value === 'sprint' ? <span className="cnt">{sprints.length}</span> : null}
           </button>
         ))}
       </div>
@@ -289,9 +391,7 @@ export default function ProjectPage({ params }) {
               <div className="field">
                 <label className="lbl" htmlFor="t-pri">Ưu tiên</label>
                 <select id="t-pri" className="select" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
-                  <option value="low">Thấp</option>
-                  <option value="medium">Trung bình</option>
-                  <option value="high">Cao</option>
+                  {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </div>
               <div className="field">
@@ -316,30 +416,85 @@ export default function ProjectPage({ params }) {
         </section>
       ) : null}
 
+      {view === 'kanban' || view === 'list' ? (
+        <div className="fbar">
+          <div className="fsearch">
+            <Icon name="search" />
+            <input
+              className="input"
+              placeholder="Tìm theo mã hoặc tên công việc"
+              value={filters.q}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+              aria-label="Tìm công việc"
+            />
+          </div>
+          <select className="select" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} aria-label="Lọc theo trạng thái">
+            <option value="">Mọi trạng thái</option>
+            {TASK_STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <select className="select" value={filters.assignee} onChange={(e) => setFilters({ ...filters, assignee: e.target.value })} aria-label="Lọc theo người phụ trách">
+            <option value="">Mọi người phụ trách</option>
+            <option value="none">Chưa giao</option>
+            {members.map((member) => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}
+          </select>
+          <select className="select" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })} aria-label="Lọc theo ưu tiên">
+            <option value="">Mọi ưu tiên</option>
+            {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <select className="select" value={filters.sprint} onChange={(e) => setFilters({ ...filters, sprint: e.target.value })} aria-label="Lọc theo sprint">
+            <option value="">Mọi sprint</option>
+            <option value="none">Chưa vào sprint</option>
+            {sprints.map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
+          </select>
+          {hasFilters ? (
+            <button className="btn btn-sm btn-g" onClick={() => setFilters(EMPTY_FILTERS)}>
+              <Icon name="x" size="sm" /> Xoá lọc
+            </button>
+          ) : null}
+          <span className="fcount">{filteredTasks.length}/{tasks.length} công việc</span>
+        </div>
+      ) : null}
+
       {view === 'kanban' ? (
-        <TaskBoard
-          tasks={tasks}
-          canManage={canManage}
-          onStatusChange={changeStatus}
-          onOpen={(task) => setOpenTaskId(task.id)}
-          onCreate={() => setShowCreate(true)}
-        />
+        filteredTasks.length === 0 ? (
+          <section className="card">
+            <div className="statebox">
+              <div className="ei"><Icon name="filter" size="lg" /></div>
+              <h3>Không có công việc khớp bộ lọc</h3>
+              <p>Thử bỏ bớt điều kiện lọc hoặc xoá lọc để xem toàn bộ công việc.</p>
+              <button className="btn btn-p" onClick={() => setFilters(EMPTY_FILTERS)}>Xoá bộ lọc</button>
+            </div>
+          </section>
+        ) : (
+          <TaskBoard
+            tasks={filteredTasks}
+            canManage={canManage}
+            onStatusChange={changeStatus}
+            onOpen={(task) => setOpenTaskId(task.id)}
+            onCreate={() => setShowCreate(true)}
+          />
+        )
       ) : null}
 
       {view === 'list' ? (
         <section className="card card-flush" aria-label="Danh sách công việc">
-          {tasks.length === 0 ? (
-            <div className="empty"><div className="ei"><Icon name="inbox" size="lg" /></div><h3>Chưa có công việc</h3><p>Tạo công việc đầu tiên cho dự án này.</p></div>
+          {filteredTasks.length === 0 ? (
+            <div className="statebox">
+              <div className="ei"><Icon name="filter" size="lg" /></div>
+              <h3>Không có công việc khớp bộ lọc</h3>
+              <p>Thử bỏ bớt điều kiện lọc hoặc xoá lọc để xem toàn bộ công việc.</p>
+              <button className="btn btn-p" onClick={() => setFilters(EMPTY_FILTERS)}>Xoá bộ lọc</button>
+            </div>
           ) : (
             <div className="dt-wrap">
               <table className="dt">
                 <thead>
                   <tr>
-                    <th>Mã</th><th>Công việc</th><th>Người phụ trách</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn</th>
+                    <th>Mã</th><th>Công việc</th><th>Người phụ trách</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn</th><th>Sprint</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {tasks.map((task) => {
+                  {filteredTasks.map((task) => {
                     const meta = statusMeta(task.status);
                     const priority = priorityMeta(task.priority);
                     const due = dueMeta(task.dueAt);
@@ -354,15 +509,16 @@ export default function ProjectPage({ params }) {
                         </td>
                         <td className="nw">
                           {task.assigneeName ? (
-                            <span className="row g6">
+                            <span className="person">
                               <span className={`av av-sm ${avatarClass(task.assigneeId)}`}>{initials(task.assigneeName)}</span>
-                              <span className="ell">{task.assigneeName}</span>
+                              <span className="nm">{task.assigneeName}</span>
                             </span>
                           ) : <span className="muted">Chưa giao</span>}
                         </td>
                         <td className="nw"><span className={`badge ${meta.badge}`}><Icon name={meta.icon} size="sm" /> {meta.label}</span></td>
                         <td className="nw"><span className={`pri ${priority.cls}`}>{priority.label}</span></td>
                         <td className="nw"><span className={due.cls}>{due.text}</span></td>
+                        <td className="nw"><span className="muted">{sprintName(task.sprintId) ?? '—'}</span></td>
                       </tr>
                     );
                   })}
@@ -376,14 +532,20 @@ export default function ProjectPage({ params }) {
       {view === 'sprint' ? (
         <div className="col g16">
           <div className="row-b">
-            <div className="strong lg">Sprint</div>
-            <button className="btn btn-p btn-sm" onClick={() => setShowSprint((value) => !value)}>
-              <Icon name="plus" size="sm" /> Tạo sprint
-            </button>
+            <div>
+              <div className="strong lg">Sprint</div>
+              <p className="small muted mt4">Gom nhóm công việc theo từng tuần. Việc chưa chọn vẫn nằm ở backlog.</p>
+            </div>
+            {canManage ? (
+              <button className="btn btn-p btn-sm" onClick={() => setShowSprint((value) => !value)}>
+                <Icon name="plus" size="sm" /> Tạo sprint
+              </button>
+            ) : null}
           </div>
 
           {showSprint ? (
             <section className="card">
+              <div className="card-h"><div className="card-t"><Icon name="calendar" /> Tạo sprint mới</div></div>
               <div className="card-b col g16">
                 <div className="fgrid">
                   <div className="field full">
@@ -401,6 +563,7 @@ export default function ProjectPage({ params }) {
                   <div className="field">
                     <label className="lbl" htmlFor="s-end">Ngày kết thúc<span className="req">*</span></label>
                     <input id="s-end" className="input" type="date" value={sprintForm.endDate} onChange={(e) => setSprintForm({ ...sprintForm, endDate: e.target.value })} />
+                    <div className="hint">Ngày kết thúc phải không trước ngày bắt đầu.</div>
                   </div>
                 </div>
                 <div className="row g8">
@@ -412,73 +575,160 @@ export default function ProjectPage({ params }) {
           ) : null}
 
           {sprints.length === 0 ? (
-            <section className="card"><div className="empty"><div className="ei"><Icon name="calendar" size="lg" /></div><h3>Chưa có sprint</h3><p>Tạo sprint để gom nhóm công việc theo chu kỳ.</p></div></section>
+            <section className="card">
+              <div className="statebox">
+                <div className="ei"><Icon name="calendar" size="lg" /></div>
+                <h3>Chưa có sprint</h3>
+                <p>Tạo sprint để gom nhóm công việc theo chu kỳ tuần.</p>
+                {canManage ? <button className="btn btn-p" onClick={() => setShowSprint(true)}>Tạo sprint</button> : null}
+              </div>
+            </section>
           ) : (
-            sprints.map((sprint) => (
-              <section key={sprint.id} className="card">
-                <div className="card-h">
-                  <div className="card-t"><Icon name="calendar" /> {sprint.name}</div>
-                  <div className="row g8">
-                    <span className={`badge ${sprint.status === 'active' ? 'b-ok' : sprint.status === 'completed' ? 'b-neu' : 'b-warn'}`}>
-                      {sprint.status === 'active' ? 'Đang chạy' : sprint.status === 'completed' ? 'Đã hoàn thành' : 'Đã lên kế hoạch'}
-                    </span>
-                    {canManage && sprint.status === 'planned' ? (
-                      <button className="btn btn-sm btn-p" onClick={() => startSprint(sprint)}>Bắt đầu</button>
-                    ) : null}
-                    {canManage && sprint.status === 'active' ? (
-                      <button className="btn btn-sm" onClick={() => completeSprint(sprint)}>Hoàn thành</button>
-                    ) : null}
+            sprints.map((sprint) => {
+              const sprintTasks = tasks.filter((task) => task.sprintId === sprint.id);
+              const doneCount = sprintTasks.filter((task) => task.status === 'done').length;
+              const openCount = sprintTasks.length - doneCount;
+              const overdueCount = sprintTasks.filter((task) => task.status !== 'done' && dueMeta(task.dueAt).cls.includes('bad')).length;
+              const pct = sprintTasks.length > 0 ? Math.round((doneCount / sprintTasks.length) * 100) : 0;
+              const statusClass = sprint.status === 'active' ? 'is-active' : sprint.status === 'completed' ? 'is-completed' : 'is-planned';
+
+              return (
+                <section key={sprint.id} className={`card sprint-card ${statusClass}`}>
+                  <div className="card-h">
+                    <div className="card-t"><Icon name="calendar" /> {sprint.name}</div>
+                    <div className="row g8">
+                      <span className={`badge ${sprint.status === 'active' ? 'b-ok' : sprint.status === 'completed' ? 'b-neu' : 'b-warn'}`}>
+                        {sprint.status === 'active' ? 'Đang chạy' : sprint.status === 'completed' ? 'Đã hoàn thành' : 'Đã lên kế hoạch'}
+                      </span>
+                      {canManage && sprint.status === 'planned' ? (
+                        <button className="btn btn-sm btn-p" onClick={() => startSprint(sprint)}>Bắt đầu</button>
+                      ) : null}
+                      {canManage && sprint.status === 'active' ? (
+                        <button className="btn btn-sm" onClick={() => completeSprint(sprint)}>Kết thúc sprint</button>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-                <div className="card-b col g12">
-                  <p className="small muted">{sprint.goal || 'Chưa có mục tiêu.'}</p>
-                  <div className="small muted">{sprint.startDate} → {sprint.endDate}</div>
-                  <div className="col g8">
-                    {tasks.filter((task) => task.sprintId === sprint.id).map((task) => (
-                      <div key={task.id} className="row g8">
-                        <span className="mono small">{task.code}</span>
-                        <span className="ell grow">{task.title}</span>
-                        <span className={`badge ${statusMeta(task.status).badge}`}>{statusMeta(task.status).label}</span>
+                  <div className="card-b col g16">
+                    <p className="sprint-goal">{sprint.goal || 'Chưa có mục tiêu cho sprint này.'}</p>
+                    <div className="sprint-meta">
+                      <span className="sprint-days"><Icon name="calendar" size="sm" /> {sprint.startDate} → {sprint.endDate}</span>
+                      <div className="sprint-prog">
+                        <div className={`prog${doneCount === sprintTasks.length && sprintTasks.length > 0 ? ' ok' : ''}`}>
+                          <i style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="pct">{doneCount}/{sprintTasks.length} · {pct}%</span>
                       </div>
-                    ))}
+                      <div className="sprint-kpi">
+                        <div><b>{openCount}</b><span>Chưa xong</span></div>
+                        {overdueCount > 0 ? <div className="warn"><b>{overdueCount}</b><span>Quá hạn</span></div> : null}
+                      </div>
+                    </div>
+
+                    {sprintTasks.length === 0 ? (
+                      <div className="statebox" style={{ padding: '24px 12px' }}>
+                        <p>Sprint này chưa có công việc nào.</p>
+                      </div>
+                    ) : (
+                      <div className="slist">
+                        {sprintTasks.map((task) => {
+                          const meta = statusMeta(task.status);
+                          const due = dueMeta(task.dueAt);
+                          return (
+                            <div key={task.id} className={`slist-i${task.status === 'done' ? ' done' : ''}`}>
+                              <span className="code">{task.code}</span>
+                              <button type="button" className="btn btn-sm btn-g ttl" style={{ padding: 0, textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
+                                {task.title}
+                              </button>
+                              <div className="row g8">
+                                <span className={`due ${due.cls}`}>{due.text}</span>
+                                <span className={`badge ${meta.badge}`}>{meta.label}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              </section>
-            ))
+                </section>
+              );
+            })
           )}
 
           <section className="card">
-            <div className="card-h"><div className="card-t"><Icon name="swap" /> Gán task vào sprint</div></div>
-            <div className="card-b col g12">
-              <div className="field">
-                <label className="lbl" htmlFor="s-task">Công việc</label>
-                <select id="s-task" className="select" value={assignTaskId} onChange={(e) => setAssignTaskId(e.target.value)}>
-                  <option value="">— Chọn công việc —</option>
-                  {tasks.filter((task) => task.status !== 'done').map((task) => (
-                    <option key={task.id} value={task.id}>{task.code} — {task.title}</option>
+            <div className="card-h">
+              <div className="card-t"><Icon name="inbox" /> Backlog — công việc chưa chọn vào sprint</div>
+              <span className="badge b-neu">{backlog.length} việc</span>
+            </div>
+            <div className="card-b">
+              {backlog.length === 0 ? (
+                <div className="statebox" style={{ padding: '28px 12px' }}>
+                  <p>Mọi công việc đã được gán vào một sprint.</p>
+                </div>
+              ) : (
+                <div className="slist">
+                  {backlog.map((task) => (
+                    <div key={task.id} className="slist-i">
+                      <span className="code">{task.code}</span>
+                      <button type="button" className="btn btn-sm btn-g ttl" style={{ padding: 0, textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
+                        {task.title}
+                      </button>
+                      <div className="row g8">
+                        {canManage ? (
+                          <select
+                            className="select"
+                            style={{ width: 'auto', minHeight: '36px', padding: '4px 32px 4px 10px', fontSize: '13.5px' }}
+                            value=""
+                            aria-label={`Gán ${task.code} vào sprint`}
+                            onChange={(e) => { if (e.target.value) assignSprint(task, e.target.value); }}
+                          >
+                            <option value="">— Chọn sprint —</option>
+                            {sprints.map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
+                          </select>
+                        ) : (
+                          <span className="badge b-neu">Chưa có sprint</span>
+                        )}
+                      </div>
+                    </div>
                   ))}
-                </select>
-              </div>
-              <div className="field">
-                <label className="lbl" htmlFor="s-target">Sprint</label>
-                <select
-                  id="s-target"
-                  className="select"
-                  value={tasks.find((task) => task.id === assignTaskId)?.sprintId ?? ''}
-                  disabled={!assignTaskId}
-                  onChange={(e) => {
-                    const task = tasks.find((item) => item.id === assignTaskId);
-                    if (task) assignSprint(task, e.target.value);
-                  }}
-                >
-                  <option value="">— Chưa có sprint —</option>
-                  {sprints.map((sprint) => (
-                    <option key={sprint.id} value={sprint.id}>{sprint.name}</option>
-                  ))}
-                </select>
-              </div>
+                </div>
+              )}
             </div>
           </section>
+
+          {canManage && sprints.length > 0 ? (
+            <section className="card">
+              <div className="card-h"><div className="card-t"><Icon name="swap" /> Gán công việc vào sprint</div></div>
+              <div className="card-b col g12">
+                <div className="field">
+                  <label className="lbl" htmlFor="s-task">Công việc</label>
+                  <select id="s-task" className="select" value={assignTaskId} onChange={(e) => setAssignTaskId(e.target.value)}>
+                    <option value="">— Chọn công việc —</option>
+                    {tasks.filter((task) => task.status !== 'done').map((task) => (
+                      <option key={task.id} value={task.id}>{task.code} — {task.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="lbl" htmlFor="s-target">Sprint</label>
+                  <select
+                    id="s-target"
+                    className="select"
+                    value={tasks.find((task) => task.id === assignTaskId)?.sprintId ?? ''}
+                    disabled={!assignTaskId}
+                    onChange={(e) => {
+                      const task = tasks.find((item) => item.id === assignTaskId);
+                      if (task) assignSprint(task, e.target.value);
+                    }}
+                  >
+                    <option value="">— Chưa có sprint —</option>
+                    {sprints.map((sprint) => (
+                      <option key={sprint.id} value={sprint.id}>{sprint.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </section>
+          ) : null}
         </div>
       ) : null}
 
@@ -489,7 +739,7 @@ export default function ProjectPage({ params }) {
             <div className="card-b">
               <ul className="lst">
                 {members.map((member) => (
-                  <li key={member.userId} className="li" style={{ '--cols': 'minmax(0,1fr) 150px' }}>
+                  <li key={member.userId} className="li" style={{ '--cols': 'minmax(0,1fr) auto' }}>
                     <div className="c row g8">
                       <span className={`av ${avatarClass(member.userId)}`}>{initials(member.fullName)}</span>
                       <span className="grow">
@@ -497,10 +747,13 @@ export default function ProjectPage({ params }) {
                         <span className="sub ell" style={{ display: 'block' }}>{member.email}</span>
                       </span>
                     </div>
-                    <div className="c">
+                    <div className="c row g8">
                       <span className={`badge ${member.role === 'manager' ? 'b-info' : 'b-neu'}`}>
                         {member.role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}
                       </span>
+                      {canManage ? (
+                        <button className="btn btn-sm btn-do" onClick={() => removeMember(member)}>Gỡ</button>
+                      ) : null}
                     </div>
                   </li>
                 ))}
@@ -549,7 +802,7 @@ export default function ProjectPage({ params }) {
                   <div className="small muted">Installation #{repository.installationId} · Repository #{repository.githubRepositoryId}</div>
                 </>
               ) : (
-                <div className="empty">
+                <div className="statebox">
                   <div className="ei"><Icon name="plug" size="lg" /></div>
                   <h3>Chưa liên kết repository</h3>
                   <p>Liên kết để commit có mã task (ví dụ DA-007) được tự động gắn vào công việc.</p>
@@ -567,7 +820,11 @@ export default function ProjectPage({ params }) {
             </div>
             <div className="card-b">
               {commits.length === 0 ? (
-                <div className="empty"><div className="ei"><Icon name="history" size="lg" /></div><h3>Chưa có commit</h3><p>Commit sẽ xuất hiện sau khi webhook push được gửi tới máy chủ.</p></div>
+                <div className="statebox">
+                  <div className="ei"><Icon name="history" size="lg" /></div>
+                  <h3>Chưa có commit</h3>
+                  <p>Commit sẽ xuất hiện sau khi webhook push được gửi tới máy chủ.</p>
+                </div>
               ) : (
                 <ul className="lst">
                   {commits.map((commit) => (
@@ -623,6 +880,8 @@ export default function ProjectPage({ params }) {
                 <dd>{openTask.assigneeName ?? 'Chưa giao'}</dd>
                 <dt>Hạn chót</dt>
                 <dd>{openTask.dueAt ? formatDateTime(openTask.dueAt) : 'Chưa có'}</dd>
+                <dt>Sprint</dt>
+                <dd>{sprintName(openTask.sprintId) ?? 'Chưa có'}</dd>
                 <dt>Cập nhật lần cuối</dt>
                 <dd>{formatDateTime(openTask.updatedAt)}</dd>
                 <dt>Phiên bản</dt>
@@ -636,18 +895,100 @@ export default function ProjectPage({ params }) {
 
               <div className="col g8">
                 <div className="lbl">Chuyển trạng thái</div>
-                <div className="moveto">
-                  {['todo', 'doing', 'review', 'done'].map((target) => (
-                    <button
-                      key={target}
-                      type="button"
-                      className={`btn btn-sm${target === openTask.status ? ' btn-s' : ''}`}
-                      onClick={() => changeStatus(openTask, target)}
-                    >
-                      {statusMeta(target).label}
+                {nextStatuses.length === 0 ? (
+                  <p className="hint">
+                    {openTask.status === 'done'
+                      ? 'Công việc đã hoàn thành, không mở lại được trong phạm vi MVP.'
+                      : 'Bạn không có quyền chuyển trạng thái từ bước này. Chỉ trưởng dự án mới xác nhận hoàn thành hoặc trả lại.'}
+                  </p>
+                ) : (
+                  <div className="moveto">
+                    {nextStatuses.map((target) => (
+                      <button
+                        key={target}
+                        type="button"
+                        className="btn btn-sm btn-s"
+                        onClick={() => changeStatus(openTask, target)}
+                      >
+                        {statusMeta(target).label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="col g8">
+                <div className="row-b">
+                  <div className="lbl">Chỉnh sửa công việc</div>
+                  {editForm ? null : (
+                    <button className="btn btn-sm" onClick={() => openEdit(openTask)}>
+                      <Icon name="edit" size="sm" /> Sửa
                     </button>
-                  ))}
+                  )}
                 </div>
+
+                {editForm ? (
+                  <div className="col g12">
+                    {editError ? (
+                      <div className="err" role="alert"><Icon name="alert" size="sm" /> {editError}</div>
+                    ) : null}
+                    <div className="field">
+                      <label className="lbl" htmlFor="e-title">Tiêu đề<span className="req">*</span></label>
+                      <input id="e-title" className="input" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
+                    </div>
+                    <div className="field">
+                      <label className="lbl" htmlFor="e-desc">Mô tả</label>
+                      <textarea id="e-desc" className="textarea" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
+                    </div>
+                    <div className="fgrid">
+                      <div className="field">
+                        <label className="lbl" htmlFor="e-pri">Ưu tiên</label>
+                        <select
+                          id="e-pri"
+                          className="select"
+                          value={editForm.priority}
+                          disabled={!canManage}
+                          onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
+                        >
+                          {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label className="lbl" htmlFor="e-assignee">Người phụ trách</label>
+                        <select
+                          id="e-assignee"
+                          className="select"
+                          value={editForm.assigneeId}
+                          disabled={!canManage}
+                          onChange={(e) => setEditForm({ ...editForm, assigneeId: e.target.value })}
+                        >
+                          <option value="">Chưa giao</option>
+                          {members.map((member) => (
+                            <option key={member.userId} value={member.userId}>{member.fullName}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field full">
+                        <label className="lbl" htmlFor="e-due">Hạn chót</label>
+                        <input
+                          id="e-due"
+                          className="input"
+                          type="datetime-local"
+                          value={editForm.dueAt}
+                          disabled={!canManage}
+                          onChange={(e) => setEditForm({ ...editForm, dueAt: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    {!canManage ? (
+                      <p className="hint">Chỉ trưởng dự án mới đổi được ưu tiên, người phụ trách và hạn chót.</p>
+                    ) : null}
+                    <div className="row g8">
+                      <button className="btn btn-p" disabled={busy} onClick={saveEdit}>Lưu thay đổi</button>
+                      <button className="btn" onClick={() => { setEditForm(null); setEditError(''); }}>Hủy</button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div className="col g8">

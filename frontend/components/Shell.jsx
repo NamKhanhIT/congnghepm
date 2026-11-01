@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon.jsx';
+import Logo from './Logo.jsx';
 import { useSession } from './SessionProvider.jsx';
 import { avatarClass, initials } from '../lib/constants.mjs';
 import { WORKSPACES_CHANGED } from '../lib/events.mjs';
@@ -35,11 +36,14 @@ export default function Shell({ children, crumbs = [] }) {
     router.push('/dang-nhap');
   };
 
+  // Điều hướng Sprint 1 + Sprint 2: Tổng quan, Việc của tôi, Dự án, Sprint đang chạy.
   const navGroups = [
     {
       cls: 'ng-home',
       label: '',
       items: [
+        { key: 'overview', label: 'Tổng quan', icon: 'dashboard', href: '/tong-quan' },
+        { key: 'my-tasks', label: 'Việc của tôi', icon: 'list-checks', href: '/viec-cua-toi' },
         { key: 'projects', label: 'Dự án', icon: 'building', href: '/du-an' },
       ],
     },
@@ -55,16 +59,16 @@ export default function Shell({ children, crumbs = [] }) {
     },
   ];
 
+  const isActive = (href) => pathname === href || pathname.startsWith(href + '/');
+
   return (
     <div className="app">
       <div className="appbody">
         <aside className="sidebar" aria-label="Điều hướng chính">
           <div className="brand">
-            <div className="emblem" title="Vị trí dành cho logo chính thức">Logo<br />chuẩn</div>
+            <Logo size={42} />
             <div className="brand-t">
-              <span className="brand-org">Hệ thống quản lý dự án</span>
-              <span className="brand-app">Quản lý Dự án</span>
-              <span className="brand-prov">Dành cho nhóm phát triển</span>
+              <span className="brand-app">Phần mềm quản lý dự án</span>
             </div>
           </div>
 
@@ -78,7 +82,7 @@ export default function Shell({ children, crumbs = [] }) {
                   </div>
                 ) : null}
                 {group.items.map((item) => {
-                  const active = pathname === item.href || pathname.startsWith(item.href + '/');
+                  const active = isActive(item.href);
                   return (
                     <Link key={item.key} href={item.href} className={`navitem${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
                       <Icon name={item.icon} />
@@ -86,6 +90,9 @@ export default function Shell({ children, crumbs = [] }) {
                     </Link>
                   );
                 })}
+                {group.cls === 'ng-task' && workspaces.length === 0 ? (
+                  <p className="navempty">Chưa có không gian làm việc nào.</p>
+                ) : null}
               </div>
             ))}
           </nav>

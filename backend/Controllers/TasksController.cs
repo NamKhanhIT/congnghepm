@@ -32,6 +32,8 @@ public class TasksController : ControllerBase
         [FromQuery] string? status,
         [FromQuery] Guid? assigneeId,
         [FromQuery] Guid? sprintId,
+        [FromQuery] string? priority,
+        [FromQuery] bool unassigned = false,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
@@ -46,6 +48,8 @@ public class TasksController : ControllerBase
         if (!string.IsNullOrEmpty(status)) query = query.Where(t => t.Status == status);
         if (assigneeId is not null) query = query.Where(t => t.AssigneeId == assigneeId);
         if (sprintId is not null) query = query.Where(t => t.SprintId == sprintId);
+        if (!string.IsNullOrEmpty(priority)) query = query.Where(t => t.Priority == priority);
+        if (unassigned) query = query.Where(t => t.AssigneeId == null);
 
         var total = await query.CountAsync(ct);
         var rows = await query
@@ -63,6 +67,66 @@ public class TasksController : ControllerBase
 
         var items = rows.Select(t => t with { Code = $"{code}-{t.Number}" }).ToList();
         return Ok(new TaskListResponse(items, page, pageSize, total));
+    }
+
+    [HttpGet("my/tasks")]
+    /// Công việc được giao cho người đang đăng nhập, trên mọi dự án họ là thành viên.
+    public async Task<ActionResult<MyTaskListResponse>> MyTasks(
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        CancellationToken ct = default)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query =
+            from t in _db.Tasks.AsNoTracking()
+            join pm in _db.ProjectMembers.AsNoTracking() on t.ProjectId equals pm.ProjectId
+            join p in _db.Projects.AsNoTracking() on t.ProjectId equals p.Id
+            where pm.UserId == userId && t.AssigneeId == userId
+            select new { Task = t, ProjectCode = p.Code, ProjectName = p.Name };
+
+        if (!string.IsNullOrEmpty(status)) query = query.Where(x => x.Task.Status == status);
+
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(x => x.Task.Status == "done")
+            .ThenBy(x => x.Task.DueAt ?? DateTimeOffset.MaxValue)
+            .ThenBy(x => x.Task.Number)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ProjectTaskDto(
+                new TaskDto(
+                    x.Task.Id, x.Task.ProjectId, x.Task.SprintId, x.Task.Number, "",
+                    x.Task.Title, x.Task.Description, x.Task.Status, x.Task.Priority,
+                    x.Task.AssigneeId, "", x.Task.CreatedBy, x.Task.DueAt, x.Task.CompletedAt,
+                    x.Task.CreatedAt, x.Task.UpdatedAt, x.Task.Version),
+                x.ProjectCode, x.ProjectName))
+            .ToListAsync(ct);
+
+        // Tên người phụ trách và mã task cần biết mã dự án, nên gán sau khi lấy danh sách.
+        var codes = await _db.Projects.AsNoTracking()
+            .Where(p => rows.Select(r => r.Task.ProjectId).Contains(p.Id))
+            .Select(p => new { p.Id, p.Code })
+            .ToDictionaryAsync(x => x.Id, x => x.Code, ct);
+
+        var names = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.FullName)
+            .FirstAsync(ct);
+
+        var items = rows.Select(r => r with
+        {
+            Task = r.Task with
+            {
+                Code = $"{codes.GetValueOrDefault(r.Task.ProjectId, "")}-{r.Task.Number}",
+                AssigneeName = names
+            }
+        }).ToList();
+
+        return Ok(new MyTaskListResponse(items, page, pageSize, total));
     }
 
     [HttpPost("projects/{projectId:guid}/tasks")]
@@ -131,7 +195,8 @@ public class TasksController : ControllerBase
 
         // Phân công, ưu tiên và hạn chót là việc của trưởng dự án.
         var touchesManagerFields =
-            request.AssigneeId is not null || request.Priority is not null || request.DueAt is not null;
+            request.AssigneeId is not null || request.Priority is not null || request.DueAt is not null
+            || request.ClearAssignee || request.ClearDueDate;
         if (touchesManagerFields && !isManager)
             throw ApiException.Forbidden("Chỉ trưởng dự án mới phân công, đổi ưu tiên hoặc đổi hạn chót được.");
 
@@ -149,9 +214,17 @@ public class TasksController : ControllerBase
                 throw ApiException.BadRequest("INVALID_PRIORITY", "Ưu tiên phải là low, medium hoặc high.");
             task.Priority = priority;
         }
-        if (request.AssigneeId is not null)
+
+        // Gỡ người phụ trách / hạn chót cần cờ tường minh vì null không phân biệt "không gửi".
+        if (request.ClearAssignee) task.AssigneeId = null;
+        else if (request.AssigneeId is not null)
+        {
             await RequireProjectMemberAsync(task.ProjectId, request.AssigneeId.Value, ct);
-        if (request.DueAt is not null) task.DueAt = request.DueAt;
+            task.AssigneeId = request.AssigneeId;
+        }
+
+        if (request.ClearDueDate) task.DueAt = null;
+        else if (request.DueAt is not null) task.DueAt = request.DueAt;
 
         // Cập nhật có điều kiện theo version, sau đó tăng một.
         var affected = await _db.Tasks
@@ -193,7 +266,7 @@ public class TasksController : ControllerBase
             throw ApiException.Conflict("TASK_DONE", "Task đã hoàn thành, không mở lại được trong MVP.");
         if (!IsKnownTransition(current, next))
             throw ApiException.Conflict("INVALID_TRANSITION", $"Không thể chuyển từ {current} sang {next}.");
-        // Nghiệp thu và trả lại là việc của trưởng dự án, thiếu quyền thì 403 chứ không phải 409.
+        // Nghiệm thu và trả lại là việc của trưởng dự án, thiếu quyền thì 403 chứ không phải 409.
         if (RequiresManager(current, next) && !isManager)
             throw ApiException.Forbidden("Chỉ trưởng dự án mới xác nhận hoàn thành hoặc trả lại task đã ở review.");
 

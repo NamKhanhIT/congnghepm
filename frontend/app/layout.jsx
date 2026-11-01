@@ -6,6 +6,7 @@ import './design.css';
 import './component-styles.css';
 import './globals.css';
 import './ux.css';
+import './sprint.css';
 
 import { SessionProvider } from '../components/SessionProvider.jsx';
 import { ToastProvider } from '../components/ToastProvider.jsx';

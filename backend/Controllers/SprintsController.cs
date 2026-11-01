@@ -35,6 +35,29 @@ public class SprintsController : ControllerBase
         return Ok(rows);
     }
 
+    [HttpGet("sprints/{id:guid}/summary")]
+    /// Tiến độ của một sprint: tổng số việc, đã xong, còn dở, quá hạn.
+    public async Task<ActionResult<SprintSummaryDto>> Summary(Guid id, CancellationToken ct)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        var sprint = await _db.Sprints.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (sprint is null) throw ApiException.NotFound("Không tìm thấy Sprint.");
+        await _access.RequireProjectMemberAsync(sprint.ProjectId, userId, ct);
+
+        var now = DateTimeOffset.UtcNow;
+        var tasks = await _db.Tasks.AsNoTracking()
+            .Where(t => t.SprintId == id)
+            .Select(t => new { t.Status, t.DueAt })
+            .ToListAsync(ct);
+
+        return Ok(new SprintSummaryDto(
+            sprint.Id, sprint.ProjectId, sprint.Name, sprint.Goal, sprint.StartDate, sprint.EndDate, sprint.Status,
+            tasks.Count,
+            tasks.Count(t => t.Status == "done"),
+            tasks.Count(t => t.Status != "done"),
+            tasks.Count(t => t.Status != "done" && t.DueAt != null && t.DueAt < now)));
+    }
+
     [HttpPost("projects/{projectId:guid}/sprints")]
     public async Task<ActionResult<SprintDto>> Create(Guid projectId, [FromBody] CreateSprintRequest request, CancellationToken ct)
     {
@@ -105,7 +128,8 @@ public class SprintsController : ControllerBase
         if (sprint.Status != "active")
             throw ApiException.Conflict("INVALID_STATUS", "Chỉ Sprint đang hoạt động mới kết thúc được.");
 
-        // Task chưa hoàn thành giữ nguyên trạng thái và vẫn thuộc Sprint này.
+        // Task chưa hoàn thành giữ nguyên trạng thái và vẫn thuộc Sprint này,
+        // nên lịch sử sprint và danh sách việc dở đều được giữ nguyên.
         await _db.Sprints.Where(s => s.Id == id).ExecuteUpdateAsync(setters => setters
             .SetProperty(s => s.Status, "completed")
             .SetProperty(s => s.UpdatedAt, DateTimeOffset.UtcNow), ct);

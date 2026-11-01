@@ -1,9 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../lib/api.mjs';
+import { useMemo, useState } from 'react';
 import { Icon } from './Icon.jsx';
-import { dueMeta, priorityMeta, statusMeta, avatarClass, initials } from '../lib/constants.mjs';
+import { allowedTransitions, dueMeta, priorityMeta, statusMeta, avatarClass, initials } from '../lib/constants.mjs';
 import { useToast } from './ToastProvider.jsx';
 
 const COLUMNS = ['todo', 'doing', 'review', 'done'];
@@ -57,6 +56,8 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
             {list.map((task) => {
               const due = dueMeta(task.dueAt);
               const priority = priorityMeta(task.priority);
+              // Chỉ hiện nút chuyển trạng thái mà server thực sự cho phép.
+              const targets = allowedTransitions(task.status, canManage);
               return (
                 <article
                   key={task.id}
@@ -67,7 +68,7 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
                 >
                   <div className="kmeta">
                     <span className={`pri ${priority.cls}`}>{priority.label}</span>
-                    <span className="small muted">{task.code}</span>
+                    <span className="kcode">{task.code}</span>
                   </div>
                   <button type="button" className="kt" onClick={() => onOpen(task)}>{task.title}</button>
                   <div className="kmeta">
@@ -85,9 +86,9 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
                       <Icon name={due.icon} size="sm" /> {due.text}
                     </span>
                   </div>
-                  {canManage || task.status !== 'done' ? (
+                  {targets.length > 0 ? (
                     <div className="moveto">
-                      {COLUMNS.filter((target) => target !== task.status).map((target) => (
+                      {targets.map((target) => (
                         <button key={target} type="button" className="btn btn-xs" onClick={() => onStatusChange(task, target)}>
                           {statusMeta(target).label}
                         </button>
