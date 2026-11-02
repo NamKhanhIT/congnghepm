@@ -7,10 +7,17 @@ public class User
     public string FullName { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
+    public string? Phone { get; set; }
+    public string? AvatarUrl { get; set; }
+    public string? AvatarStoragePath { get; set; }
+    public DateTimeOffset? EmailVerifiedAt { get; set; }
+    public string? EmailVerificationCodeHash { get; set; }
+    public DateTimeOffset? EmailVerificationExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public ICollection<Session> Sessions { get; set; } = new List<Session>();
+    public UserSettings? Settings { get; set; }
 }
 
 public class Session

@@ -24,6 +24,12 @@ public class AppDbContext : DbContext
     public DbSet<GitHubCommit> GitHubCommits => Set<GitHubCommit>();
     public DbSet<GitHubPush> GitHubPushes => Set<GitHubPush>();
     public DbSet<TaskCommit> TaskCommits => Set<TaskCommit>();
+    public DbSet<UserSettings> UserSettings => Set<UserSettings>();
+    public DbSet<ProjectPermission> ProjectPermissions => Set<ProjectPermission>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<TaskReminder> TaskReminders => Set<TaskReminder>();
+    public DbSet<ProjectInvitation> ProjectInvitations => Set<ProjectInvitation>();
+    public DbSet<TaskAttachment> TaskAttachments => Set<TaskAttachment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -40,6 +46,132 @@ public class AppDbContext : DbContext
             // không biểu đạt được index biểu thức, nên index này do 001_init.sql tạo.
             // Email luôn được chuẩn hoá (trim + lower) trước khi lưu nên tính duy nhất vẫn đúng.
             e.HasIndex(x => x.Email).HasDatabaseName("ix_users_email_lookup");
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.AvatarUrl).HasColumnName("avatar_url");
+            e.Property(x => x.AvatarStoragePath).HasColumnName("avatar_storage_path");
+            e.Property(x => x.EmailVerificationCodeHash).HasColumnType("char(64)");
+            e.Property(x => x.EmailVerifiedAt).HasColumnName("email_verified_at");
+            e.Property(x => x.EmailVerificationCodeHash).HasColumnName("email_verification_code_hash");
+            e.Property(x => x.EmailVerificationExpiresAt).HasColumnName("email_verification_expires_at");
+            e.HasOne(x => x.Settings).WithOne(s => s!.User).HasForeignKey<UserSettings>(s => s.UserId);
+        });
+
+        b.Entity<UserSettings>(e =>
+        {
+            e.ToTable("user_settings");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.NotifyInApp).HasColumnName("notify_in_app");
+            e.Property(x => x.NotifyEmail).HasColumnName("notify_email");
+            e.Property(x => x.NotifyReminder).HasColumnName("notify_reminder");
+            e.Property(x => x.DefaultReminderMinutes).HasColumnName("default_reminder_minutes");
+            e.Property(x => x.ReminderStartBeforeMinutes).HasColumnName("reminder_start_before_minutes");
+            e.Property(x => x.QuietHoursStart).HasColumnName("quiet_hours_start").HasColumnType("time");
+            e.Property(x => x.QuietHoursEnd).HasColumnName("quiet_hours_end").HasColumnType("time");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        b.Entity<ProjectPermission>(e =>
+        {
+            e.ToTable("project_permissions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Permission).HasMaxLength(60).IsRequired();
+            e.Property(x => x.GrantedBy).HasColumnName("granted_by");
+            e.Property(x => x.GrantedAt).HasColumnName("granted_at");
+            e.HasIndex(x => new { x.ProjectId, x.UserId, x.Permission }).IsUnique()
+                .HasDatabaseName("ux_project_permissions_project_user_permission");
+            e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_project_permissions_project");
+            e.HasIndex(x => x.UserId).HasDatabaseName("ix_project_permissions_user");
+            // FOREIGN KEY (project_id, user_id) REFERENCES project_members(project_id, user_id)
+            // Dùng quan hệ tới ProjectMember vì khóa ngoại gộp chiếm ProjectId và UserId,
+            // không thể map thêm quan hệ tới User với cùng cột khóa.
+            e.HasOne<ProjectMember>()
+                .WithMany()
+                .HasForeignKey(x => new { x.ProjectId, x.UserId })
+                .HasPrincipalKey(m => new { m.ProjectId, m.UserId })
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.GrantedByUser).WithMany().HasForeignKey(x => x.GrantedBy);
+        });
+
+        b.Entity<Notification>(e =>
+        {
+            e.ToTable("notifications");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Kind).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Body).IsRequired();
+            e.Property(x => x.TargetKind).HasColumnName("target_kind").HasMaxLength(30);
+            e.Property(x => x.TargetId).HasColumnName("target_id");
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.ActorId).HasColumnName("actor_id");
+            e.Property(x => x.IsRead).HasColumnName("is_read");
+            e.Property(x => x.ReadAt).HasColumnName("read_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => new { x.UserId, x.CreatedAt }).IsDescending(false, true)
+                .HasDatabaseName("ix_notifications_user_time");
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+            e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId);
+            e.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId);
+        });
+
+        b.Entity<TaskReminder>(e =>
+        {
+            e.ToTable("task_reminders");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.TaskId).HasColumnName("task_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Enabled).HasColumnName("enabled");
+            e.Property(x => x.IntervalMinutes).HasColumnName("interval_minutes");
+            e.Property(x => x.StartAt).HasColumnName("start_at");
+            e.Property(x => x.LastSlot).HasColumnName("last_slot");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => new { x.TaskId, x.UserId }).IsUnique().HasDatabaseName("ux_task_reminders_task_user");
+            e.HasIndex(x => new { x.Enabled, x.UserId }).HasDatabaseName("ix_task_reminders_due");
+            e.HasOne(x => x.Task).WithMany().HasForeignKey(x => x.TaskId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+        });
+
+        b.Entity<ProjectInvitation>(e =>
+        {
+            e.ToTable("project_invitations");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.Email).HasMaxLength(254).IsRequired();
+            e.Property(x => x.Role).HasMaxLength(20).IsRequired();
+            e.Property(x => x.TokenHash).HasColumnName("token_hash").HasColumnType("char(64)");
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.InvitedBy).HasColumnName("invited_by");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            e.Property(x => x.RespondedAt).HasColumnName("responded_at");
+            e.Property(x => x.RespondedBy).HasColumnName("responded_by");
+            e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_project_invitations_project");
+            e.HasIndex(x => x.Email).HasDatabaseName("ix_project_invitations_email");
+            e.HasOne(x => x.Project).WithMany(p => p.Invitations).HasForeignKey(x => x.ProjectId);
+            e.HasOne(x => x.InvitedByUser).WithMany().HasForeignKey(x => x.InvitedBy);
+        });
+
+        b.Entity<TaskAttachment>(e =>
+        {
+            e.ToTable("task_attachments");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.TaskId).HasColumnName("task_id");
+            e.Property(x => x.ProjectId).HasColumnName("project_id");
+            e.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(200).IsRequired();
+            e.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(120);
+            e.Property(x => x.SizeBytes).HasColumnName("size_bytes");
+            e.Property(x => x.StoragePath).HasColumnName("storage_path").IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+            e.Property(x => x.UploadedBy).HasColumnName("uploaded_by");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => x.TaskId).HasDatabaseName("ix_task_attachments_task");
+            e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_task_attachments_project");
+            e.HasOne(x => x.Task).WithMany(t => t.Attachments).HasForeignKey(x => x.TaskId);
+            e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId);
+            e.HasOne(x => x.UploadedByUser).WithMany().HasForeignKey(x => x.UploadedBy);
         });
 
         b.Entity<Session>(e =>

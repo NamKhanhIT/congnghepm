@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../lib/api.mjs';
 import { Icon } from '../../components/Icon.jsx';
 import { useSession } from '../../components/SessionProvider.jsx';
@@ -23,6 +23,23 @@ export default function ProjectsPage() {
   const [form, setForm] = useState({ name: '', code: '', description: '' });
   const [busy, setBusy] = useState(false);
 
+  const load = useCallback(async () => {
+    setLoadingData(true);
+    try {
+      const [list, projects] = await Promise.all([
+        api.get('/workspaces'),
+        api.get('/projects'),
+      ]);
+      setWorkspaces(list);
+      setRows(projects);
+      setWorkspaceId((current) => (list.some((ws) => ws.id === current) ? current : list[0]?.id ?? ''));
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setLoadingData(false);
+    }
+  }, [push]);
+
   useEffect(() => {
     if (loading) return;
     if (!user) {
@@ -30,27 +47,7 @@ export default function ProjectsPage() {
       return;
     }
     load();
-  }, [user, loading]);
-
-  const load = async () => {
-    setLoadingData(true);
-    try {
-      const list = await api.get('/workspaces');
-      setWorkspaces(list);
-      setWorkspaceId((current) => (list.some((ws) => ws.id === current) ? current : list[0]?.id ?? ''));
-      const first = list[0];
-      if (first) {
-        const projects = await api.get(`/workspaces/${first.id}/projects`);
-        setRows(projects);
-      } else {
-        setRows([]);
-      }
-    } catch (error) {
-      push(error.message, 'err');
-    } finally {
-      setLoadingData(false);
-    }
-  };
+  }, [user, loading, load]);
 
   const createWorkspace = async () => {
     if (!form.name.trim()) return push('Tên không gian làm việc không được để trống.', 'warn');
@@ -100,7 +97,7 @@ export default function ProjectsPage() {
       <div className="phead">
         <div>
           <h1 className="ptitle">Dự án</h1>
-          <p className="psub">Danh sách dự án bạn được phép truy cập.</p>
+          <p className="psub">Danh sách dự án bạn được phép truy cập, kèm tiến độ công việc của từng dự án.</p>
         </div>
         <div className="pact">
           <button className="btn btn-s" onClick={() => setMode(mode === 'workspace' ? null : 'workspace')}>
@@ -172,21 +169,25 @@ export default function ProjectsPage() {
       {loadingData ? (
         <div className="col g16" aria-busy="true">
           <div className="skel" style={{ height: 30, width: 260 }} />
-          <div className="card"><div className="card-b col g12"><div className="skel" /><div className="skel" style={{ width: '90%' }} /><div className="skel" style={{ width: '70%' }} /></div></div>
+          <div className="grid3">
+            {[0, 1, 2].map((index) => (
+              <div key={index} className="card"><div className="card-b col g12"><div className="skel" /><div className="skel" style={{ width: '90%' }} /><div className="skel" style={{ width: '70%' }} /></div></div>
+            ))}
+          </div>
         </div>
       ) : rows.length === 0 && workspaces.length === 0 ? (
         <section className="card">
-          <div className="empty">
+          <div className="statebox">
             <div className="ei"><Icon name="inbox" size="lg" /></div>
             <h3>Chưa có dự án</h3>
             <p>Tạo không gian làm việc và dự án đầu tiên để bắt đầu quản lý công việc.</p>
-            <button className="btn btn-p mt8" onClick={() => setMode('project')}>Tạo dự án</button>
+            <button className="btn btn-p" onClick={() => setMode('project')}>Tạo dự án</button>
           </div>
         </section>
       ) : (
         <div className="grid3">
           {rows.map((project) => (
-            <Link key={project.id} href={`/du-an/${project.id}`} className="card" style={{ color: 'inherit', textDecoration: 'none' }}>
+            <Link key={project.id} href={`/du-an/${project.id}`} className="card pcard">
               <div className="card-h">
                 <div className="card-t">
                   <Icon name="tasks" />
@@ -198,7 +199,25 @@ export default function ProjectsPage() {
               </div>
               <div className="card-b">
                 <div className="strong lg ell">{project.name}</div>
-                <p className="small muted clamp2 mt4">{project.description || 'Chưa có mô tả.'}</p>
+                <p className="small muted clamp2">{project.description || 'Chưa có mô tả.'}</p>
+                <div className="pcard-stats">
+                  <div className="pcard-stat">
+                    <b>{project.totalTasks}</b>
+                    <span>Tổng việc</span>
+                  </div>
+                  <div className="pcard-stat">
+                    <b>{project.doneTasks}</b>
+                    <span>Đã xong</span>
+                  </div>
+                  <div className={`pcard-stat${project.overdueTasks > 0 ? ' warn' : ''}`}>
+                    <b>{project.overdueTasks}</b>
+                    <span>Quá hạn</span>
+                  </div>
+                </div>
+                <div className="pcard-foot">
+                  <span className="small muted ell">{project.workspaceName}</span>
+                  {project.myTasks > 0 ? <span className="badge b-warn">{project.myTasks} việc của bạn</span> : null}
+                </div>
               </div>
             </Link>
           ))}

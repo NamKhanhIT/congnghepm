@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, ApiError } from '../../lib/api.mjs';
 import { Icon } from '../../components/Icon.jsx';
+import Logo from '../../components/Logo.jsx';
 import { useSession } from '../../components/SessionProvider.jsx';
 import { useToast } from '../../components/ToastProvider.jsx';
 
@@ -53,9 +54,9 @@ export default function LoginPage() {
         <section className="auth-l" aria-label="Giới thiệu hệ thống">
           <div className="col g20">
             <div className="row g12">
-              <div className="emblem" title="Vị trí dành cho logo chính thức">Logo<br />chuẩn</div>
+              <Logo size={44} />
               <div style={{ fontSize: 13, letterSpacing: '.06em', textTransform: 'uppercase', color: '#9DB3D2', fontWeight: 700 }}>
-                Hệ thống quản lý dự án
+                Phần mềm quản lý dự án
               </div>
             </div>
             <h1>Quản lý dự án, sprint và công việc trong một nơi</h1>
