@@ -20,6 +20,7 @@ public class ApiException : Exception
     public static ApiException Unauthorized(string message = "Bạn cần đăng nhập để tiếp tục.") => new(401, "UNAUTHENTICATED", message);
     public static ApiException Forbidden(string message = "Bạn không có quyền thực hiện thao tác này.") => new(403, "FORBIDDEN", message);
     public static ApiException NotFound(string message = "Không tìm thấy tài nguyên.") => new(404, "NOT_FOUND", message);
+    public static ApiException NotFound(string code, string message) => new(404, code, message);
     public static ApiException Conflict(string code, string message) => new(409, code, message);
 }
 

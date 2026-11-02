@@ -50,7 +50,7 @@ public class AuthService
         user.PasswordHash = _hasher.HashPassword(user, request.Password);
         _db.Users.Add(user);
         await _db.SaveChangesAsync(ct);
-        return new UserDto(user.Id, user.Email, user.FullName);
+        return new UserDto(user.Id, user.Email, user.FullName, user.AvatarUrl);
     }
 
     public async Task<(UserDto User, string SessionToken, string CsrfToken)> LoginAsync(LoginRequest request, CancellationToken ct = default)
@@ -74,7 +74,7 @@ public class AuthService
             ExpiresAt = DateTimeOffset.UtcNow.Add(SessionLifetime)
         });
         await _db.SaveChangesAsync(ct);
-        return (new UserDto(user.Id, user.Email, user.FullName), sessionToken, csrfToken);
+        return (new UserDto(user.Id, user.Email, user.FullName, user.AvatarUrl), sessionToken, csrfToken);
     }
 
     public async Task<Session?> FindActiveSessionAsync(string sessionToken, CancellationToken ct = default)
@@ -89,7 +89,7 @@ public class AuthService
     public async Task<UserDto?> GetUserAsync(Guid userId, CancellationToken ct = default)
     {
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
-        return user is null ? null : new UserDto(user.Id, user.Email, user.FullName);
+        return user is null ? null : new UserDto(user.Id, user.Email, user.FullName, user.AvatarUrl);
     }
 
     public async Task RevokeSessionAsync(Guid sessionId, CancellationToken ct = default)

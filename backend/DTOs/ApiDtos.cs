@@ -6,7 +6,7 @@ public record ApiError(string Code, string Message);
 public record RegisterRequest(string Email, string FullName, string Password);
 public record LoginRequest(string Email, string Password);
 
-public record UserDto(Guid Id, string Email, string FullName);
+public record UserDto(Guid Id, string Email, string FullName, string? AvatarUrl = null);
 public record SessionDto(UserDto User, string CsrfToken);
 
 public record WorkspaceDto(Guid Id, string Name, string Role, DateTimeOffset CreatedAt);

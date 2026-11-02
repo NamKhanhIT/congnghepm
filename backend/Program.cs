@@ -13,7 +13,16 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccessService>();
 builder.Services.AddScoped<GitHubWebhookService>();
 builder.Services.AddScoped<GitHubClient>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<ReminderService>();
+builder.Services.AddScoped<FileStorageService>();
 builder.Services.AddHttpContextAccessor();
+
+// Nhắc việc liên tục được quét bởi tiến trình nền mỗi phút.
+builder.Services.AddHostedService<ReminderScheduler>();
+
+// Cấu hình lưu trữ tệp minh chứng.
+builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
 
 var app = builder.Build();
 

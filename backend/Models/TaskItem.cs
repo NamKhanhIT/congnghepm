@@ -25,6 +25,7 @@ public class TaskItem
 
     public ICollection<TaskStatusHistory> StatusHistory { get; set; } = new List<TaskStatusHistory>();
     public ICollection<TaskCommit> TaskCommits { get; set; } = new List<TaskCommit>();
+    public ICollection<TaskAttachment> Attachments { get; set; } = new List<TaskAttachment>();
 }
 
 public class TaskStatusHistory
