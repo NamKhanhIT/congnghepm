@@ -7,7 +7,7 @@ import { useToast } from './ToastProvider.jsx';
 
 const COLUMNS = ['todo', 'doing', 'review', 'done'];
 
-/** Bảng Kanban: kéo thả hoặc dùng nút chuyển trạng thái trên thẻ. */
+/** Bảng công việc dạng cột (Trello): kéo thả hoặc dùng nút chuyển trạng thái trên thẻ. */
 export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, onCreate }) {
   const { push } = useToast();
   const [dragId, setDragId] = useState(null);
@@ -34,7 +34,7 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
   };
 
   return (
-    <div className="kb" aria-label="Bảng Kanban công việc">
+    <div className="kb" aria-label="Bảng công việc dạng cột (Trello)">
       {COLUMNS.map((column) => {
         const meta = statusMeta(column);
         const list = grouped[column];

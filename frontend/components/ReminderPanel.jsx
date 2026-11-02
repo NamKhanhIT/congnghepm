@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
+import { DateTimeField } from '../lib/date-fields.mjs';
+import { toVnLocalISO, fromVnLocalISO } from '../lib/vn-datetime.mjs';
 
 // Nhắc việc liên tục cho một công việc của chính người đang đăng nhập.
 // Mỗi người tự đặt nhắc cho mình, không áp đặt lên người khác.
@@ -96,17 +98,16 @@ export default function ReminderPanel({ taskId, disabled }) {
           </div>
           <div className="field">
             <label className="lbl" htmlFor="rm-start">Bắt đầu nhắc từ</label>
-            <input
+            <DateTimeField
               id="rm-start"
-              className="input"
-              type="datetime-local"
-              value={rule.startAt ? new Date(rule.startAt).toISOString().slice(0, 16) : ''}
+              value={toVnLocalISO(rule.startAt)}
               disabled={busy}
               onChange={(event) => save({
                 ...rule,
-                startAt: event.target.value ? new Date(event.target.value).toISOString() : null,
+                startAt: event.target.value ? fromVnLocalISO(event.target.value) : null,
               })}
             />
+            <div className="hint">Định dạng ngày-tháng-năm, giờ Việt Nam.</div>
           </div>
         </div>
       ) : (

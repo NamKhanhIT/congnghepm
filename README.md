@@ -61,6 +61,26 @@ npm run dev
 
 Mở `http://127.0.0.1:3000`. Request `/api/...` được proxy qua `app/api/[...path]/route.js` tới backend. Nếu backend chạy ở địa chỉ khác, đặt biến `BACKEND_URL` trước `npm run dev` hoặc `npm run build`.
 
+## Dữ liệu mẫu (demo)
+
+Có sẵn một bộ dữ liệu mẫu đầy đủ để mở app lên là thấy ngay: 3 tài khoản, 1 không gian làm việc, 1 dự án, 4 sprint, 13 công việc ở nhiều trạng thái, ma trận phân quyền có ghi đè, thông báo, nhắc việc, lời mời và minh chứng.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo-sql.ps1
+```
+
+Script đọc mật khẩu database từ User Secrets của backend nên không cần khai báo lại. Chạy lại nhiều lần vẫn an toàn (dữ liệu demo cũ bị thay thế).
+
+Đăng nhập bằng một trong ba tài khoản, mật khẩu chung `Demo@2026!`:
+
+| Email | Họ tên | Vai trò |
+| --- | --- | --- |
+| `namkhanh@cnpm.vn` | Nguyễn Nam Khánh | Trưởng dự án (chủ không gian) |
+| `symao@cnpm.vn` | Nguyễn Sỹ Mao | Thành viên |
+| `huuquyen@cnpm.vn` | Nguyễn Hữu Quyền | Thành viên |
+
+Nếu bạn thấy `password authentication failed` khi dùng `psql` trực tiếp, đó là do tệp `pgpass.conf` của PostgreSQL ghi đè biến `PGPASSWORD`. Thêm `PGPASSWORDFILE=NUL` trước lệnh `psql`, hoặc dùng script trên.
+
 ## Kiểm thử
 
 Bộ kiểm thử tự động gọi trực tiếp API backend (58 ca): đăng ký, đăng nhập, CSRF, kiểm tra Origin, không gian làm việc, dự án, đánh số task nguyên tử, chuyển trạng thái Kanban, vòng đời sprint, phân quyền thành viên, đăng xuất.

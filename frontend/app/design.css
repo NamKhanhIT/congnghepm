@@ -242,11 +242,6 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#53657A 50%),linear-gradient(135deg,#53657A 50%,transparent 50%);background-position:calc(100% - 18px) 18px,calc(100% - 13px) 18px;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
 .check{display:flex;align-items:flex-start;gap:10px;min-height:32px;cursor:pointer;font-size:15px}
 .check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--primary);flex:none}
-.switch{position:relative;width:46px;height:26px;flex:none;border-radius:999px;border:0;background:#9AA9BD;cursor:pointer;transition:background .15s;padding:0}
-.switch:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
-.switch[aria-checked="true"]{background:var(--ok)}
-.switch[aria-checked="true"]:after{transform:translateX(20px)}
-.switch[disabled]{opacity:.5;cursor:not-allowed}
 .seg{display:inline-flex;background:var(--surface-3);border-radius:var(--r);padding:3px;gap:2px}
 .seg button{min-height:36px;padding:0 14px;border:0;background:transparent;border-radius:6px;font-weight:600;font-size:14px;color:var(--ink-2);display:inline-flex;align-items:center;gap:7px}
 .seg button.on{background:#fff;color:var(--primary);box-shadow:0 1px 2px rgba(14,39,72,.18)}
@@ -860,15 +855,26 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .ev-note{margin-top:3px;color:var(--ink-2)}
 
 /* ---------- công tắc bật/tắt ---------- */
-.switch{position:relative;display:inline-flex;align-items:center;cursor:pointer}
-.switch input{position:absolute;opacity:0;width:1px;height:1px}
-.switch-t{width:46px;height:26px;border-radius:999px;background:var(--line-strong);position:relative;transition:background .15s;display:block}
+.switch{position:relative;display:inline-flex;align-items:center;flex:none;cursor:pointer;user-select:none;margin:0}
+.switch input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.switch-t{width:46px;height:26px;flex:none;border-radius:999px;background:var(--line-strong);position:relative;transition:background .15s;display:block;box-shadow:inset 0 0 0 1px rgba(10,29,55,.06)}
 .switch-t:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;
   transition:transform .15s;box-shadow:0 1px 3px rgba(10,29,55,.25)}
 .switch input:checked + .switch-t{background:var(--primary)}
 .switch input:checked + .switch-t:after{transform:translateX(20px)}
 .switch input:focus-visible + .switch-t{box-shadow:var(--ring)}
 .switch input:disabled + .switch-t{opacity:.55;cursor:not-allowed}
+
+/* ---------- ô nhập ngày giờ kiểu Việt Nam (DD-MM-YYYY + HH:mm) ---------- */
+.datetime-field{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.datetime-part{position:relative;display:inline-flex;align-items:center;min-width:0;flex:1 1 auto}
+.datetime-part.datetime-time{flex:0 0 108px}
+.datetime-part .input{width:100%;padding-right:38px}
+.datetime-time .input{padding-left:12px}
+.datetime-trigger{position:absolute;right:2px;top:2px;bottom:2px;width:36px;display:grid;place-items:center;border:0;background:transparent;color:var(--primary);border-radius:6px;cursor:pointer;padding:0}
+.datetime-trigger:hover{background:var(--primary-50)}
+.datetime-trigger:disabled{color:var(--ink-3);cursor:not-allowed;background:transparent}
+.native-datetime{position:absolute;right:4px;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
 
 .toggle-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line-soft);cursor:pointer}
 .toggle-row:first-child{border-top:0}

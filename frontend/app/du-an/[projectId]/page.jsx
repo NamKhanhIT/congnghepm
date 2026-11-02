@@ -13,6 +13,8 @@ import ReminderPanel from '../../../components/ReminderPanel.jsx';
 import InviteMemberModal, { InvitationList } from '../../../components/InviteMemberModal.jsx';
 import { useSession } from '../../../components/SessionProvider.jsx';
 import { useToast } from '../../../components/ToastProvider.jsx';
+import { DateField, DateTimeField } from '../../../lib/date-fields.mjs';
+import { toVnLocalISO, fromVnLocalISO, formatVnDate } from '../../../lib/vn-datetime.mjs';
 import {
   allowedTransitions,
   avatarClass,
@@ -26,7 +28,7 @@ import {
 } from '../../../lib/constants.mjs';
 
 const VIEWS = [
-  { value: 'kanban', label: 'Kanban', icon: 'kanban' },
+  { value: 'kanban', label: 'Bảng công việc', icon: 'kanban' },
   { value: 'list', label: 'Danh sách', icon: 'list' },
   { value: 'sprint', label: 'Sprint', icon: 'calendar' },
   { value: 'members', label: 'Thành viên', icon: 'users' },
@@ -93,14 +95,6 @@ export default function ProjectPage({ params }) {
         setWorkspaces(Array.isArray(wsRows) ? wsRows : []);
       } catch {
         setWorkspaces([]);
-      }
-
-      try {
-        const workspaceMembers = await api.get(`/workspaces/${projectDto.workspaceId}/members`);
-        const inProject = new Set(memberRows.map((row) => row.userId));
-        setCandidates(workspaceMembers.filter((row) => !inProject.has(row.userId)));
-      } catch {
-        setCandidates([]);
       }
 
       try {
@@ -201,7 +195,7 @@ export default function ProjectPage({ params }) {
         description: form.description.trim(),
         priority: form.priority,
         assigneeId: form.assigneeId || null,
-        dueAt: form.dueAt ? new Date(form.dueAt).toISOString() : null,
+        dueAt: form.dueAt ? fromVnLocalISO(form.dueAt) : null,
       });
       setTasks((current) => [...current, created]);
       setForm({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '' });
@@ -338,7 +332,7 @@ export default function ProjectPage({ params }) {
       description: task.description ?? '',
       priority: task.priority,
       assigneeId: task.assigneeId ?? '',
-      dueAt: task.dueAt ? new Date(task.dueAt).toISOString().slice(0, 16) : '',
+      dueAt: task.dueAt ? toVnLocalISO(task.dueAt) : '',
     });
   };
 
@@ -361,7 +355,7 @@ export default function ProjectPage({ params }) {
         body.priority = editForm.priority;
         body.assigneeId = editForm.assigneeId || null;
         body.clearAssignee = !editForm.assigneeId;
-        body.dueAt = editForm.dueAt ? new Date(editForm.dueAt).toISOString() : null;
+        body.dueAt = editForm.dueAt ? fromVnLocalISO(editForm.dueAt) : null;
         body.clearDueDate = !editForm.dueAt;
       }
       const updated = await api.patch(`/tasks/${openTask.id}`, body);
@@ -585,7 +579,11 @@ export default function ProjectPage({ params }) {
               </div>
               <div className="field full">
                 <label className="lbl" htmlFor="t-due">Hạn chót</label>
-                <input id="t-due" className="input" type="datetime-local" value={form.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} />
+                <DateTimeField
+                  id="t-due"
+                  value={form.dueAt}
+                  onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
+                />
               </div>
             </div>
             <div className="row g8">
@@ -738,11 +736,21 @@ export default function ProjectPage({ params }) {
                   </div>
                   <div className="field">
                     <label className="lbl" htmlFor="s-start">Ngày bắt đầu<span className="req">*</span></label>
-                    <input id="s-start" className="input" type="date" value={sprintForm.startDate} onChange={(e) => setSprintForm({ ...sprintForm, startDate: e.target.value })} />
+                    <DateField
+                      id="s-start"
+                      iso
+                      value={sprintForm.startDate}
+                      onChange={(e) => setSprintForm({ ...sprintForm, startDate: e.target.value })}
+                    />
                   </div>
                   <div className="field">
                     <label className="lbl" htmlFor="s-end">Ngày kết thúc<span className="req">*</span></label>
-                    <input id="s-end" className="input" type="date" value={sprintForm.endDate} onChange={(e) => setSprintForm({ ...sprintForm, endDate: e.target.value })} />
+                    <DateField
+                      id="s-end"
+                      iso
+                      value={sprintForm.endDate}
+                      onChange={(e) => setSprintForm({ ...sprintForm, endDate: e.target.value })}
+                    />
                     <div className="hint">Ngày kết thúc phải không trước ngày bắt đầu.</div>
                   </div>
                 </div>
@@ -791,7 +799,7 @@ export default function ProjectPage({ params }) {
                   <div className="card-b col g16">
                     <p className="sprint-goal">{sprint.goal || 'Chưa có mục tiêu cho sprint này.'}</p>
                     <div className="sprint-meta">
-                      <span className="sprint-days"><Icon name="calendar" size="sm" /> {sprint.startDate} → {sprint.endDate}</span>
+                      <span className="sprint-days"><Icon name="calendar" size="sm" /> {formatVnDate(sprint.startDate)} → {formatVnDate(sprint.endDate)}</span>
                       <div className="sprint-prog">
                         <div className={`prog${doneCount === sprintTasks.length && sprintTasks.length > 0 ? ' ok' : ''}`}>
                           <i style={{ width: `${pct}%` }} />
@@ -1166,10 +1174,8 @@ export default function ProjectPage({ params }) {
                       </div>
                       <div className="field full">
                         <label className="lbl" htmlFor="e-due">Hạn chót</label>
-                        <input
+                        <DateTimeField
                           id="e-due"
-                          className="input"
-                          type="datetime-local"
                           value={editForm.dueAt}
                           disabled={!canManage}
                           onChange={(e) => setEditForm({ ...editForm, dueAt: e.target.value })}
