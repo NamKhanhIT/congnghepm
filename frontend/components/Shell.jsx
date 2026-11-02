@@ -8,6 +8,7 @@ import Logo from './Logo.jsx';
 import { useSession } from './SessionProvider.jsx';
 import { avatarClass, initials } from '../lib/constants.mjs';
 import { WORKSPACES_CHANGED } from '../lib/events.mjs';
+import NotificationBell from './NotificationBell.jsx';
 
 export default function Shell({ children, crumbs = [] }) {
   const { user, logout } = useSession();
@@ -121,8 +122,15 @@ export default function Shell({ children, crumbs = [] }) {
             </div>
 
             <div className="acctwrap">
+              <NotificationBell />
               <button className="acct" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
-                <span className={`av ${avatarClass(user?.id)}`}>{initials(user?.fullName)}</span>
+                <span className={`av ${avatarClass(user?.id)}`}>
+                  {user?.avatarUrl ? (
+                    <img src={user.avatarUrl} alt="" className="av-img" />
+                  ) : (
+                    initials(user?.fullName)
+                  )}
+                </span>
                 <span className="acct-t">
                   <span className="acct-n">{user?.fullName ?? 'Đang tải…'}</span>
                   <span className="acct-r">{user?.email ?? ''}</span>
@@ -137,6 +145,10 @@ export default function Shell({ children, crumbs = [] }) {
                       <div className="strong">{user?.fullName}</div>
                       <div className="small muted">{user?.email}</div>
                     </div>
+                    <Link href="/tai-khoan" onClick={() => setMenuOpen(false)}>
+                      <Icon name="user" size="sm" />
+                      <span>Cá nhân &amp; cấu hình</span>
+                    </Link>
                     <button type="button" onClick={doLogout}>
                       <Icon name="logout" size="sm" />
                       <span>Đăng xuất</span>

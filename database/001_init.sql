@@ -61,8 +61,10 @@ CREATE TABLE project_members (
     role varchar(20) NOT NULL CHECK (role IN ('manager', 'member')),
     joined_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (project_id, user_id),
-    FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id),
-    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_members(workspace_id, user_id)
+    -- Hai khoá ngoại composite dưới đây tạo thành vòng khi chuyển dự án sang
+    -- không gian khác. Khai báo DEFERRABLE để có thể hoãn kiểm tra tới cuối transaction.
+    FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id) DEFERRABLE INITIALLY IMMEDIATE,
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_members(workspace_id, user_id) DEFERRABLE INITIALLY IMMEDIATE
 );
 CREATE INDEX ix_project_members_user_id ON project_members(user_id);
 
