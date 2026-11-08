@@ -866,7 +866,7 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .switch input:disabled + .switch-t{opacity:.55;cursor:not-allowed}
 
 /* ---------- ô nhập ngày giờ kiểu Việt Nam (DD-MM-YYYY + HH:mm) ---------- */
-.datetime-field{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+.datetime-field{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-width:0}
 .datetime-part{position:relative;display:inline-flex;align-items:center;min-width:0;flex:1 1 auto}
 .datetime-part.datetime-time{flex:0 0 108px}
 .datetime-part .input{width:100%;padding-right:38px}
@@ -875,6 +875,10 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .datetime-trigger:hover{background:var(--primary-50)}
 .datetime-trigger:disabled{color:var(--ink-3);cursor:not-allowed;background:transparent}
 .native-datetime{position:absolute;right:4px;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+/* Input native ẩn dùng để mở bộ chọn ngày/giờ gốc của trình duyệt.
+   Đặt ngay trong .datetime-part (đã position:relative) và trùng vị trí nút bấm
+   để popup của trình duyệt mở đúng chỗ. */
+.native-picker{position:absolute;right:2px;top:2px;bottom:2px;width:36px;height:auto;opacity:0;pointer-events:none;border:0;padding:0;background:transparent;color:transparent}
 
 .toggle-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line-soft);cursor:pointer}
 .toggle-row:first-child{border-top:0}

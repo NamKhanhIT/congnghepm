@@ -2,17 +2,17 @@ using Microsoft.Extensions.Options;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Cấu hình lưu trữ tệp minh chứng.
+// Cấu hình lưu trữ tệp minh chứng.
 public class StorageOptions
 {
-    /// Thư mục gốc lưu tệp. Đường dẫn tương đối được tính từ thư mục ứng dụng.
+    // Thư mục gốc lưu tệp. Đường dẫn tương đối được tính từ thư mục ứng dụng.
     public string Root { get; set; } = "storage";
 
-    /// Kích thước tối đa cho một tệp (byte).
+    // Kích thước tối đa cho một tệp (byte).
     public int MaxFileBytes { get; set; } = 10 * 1024 * 1024;
 }
 
-/// Lưu tệp minh chứng trên đĩa, ngoài thư mục ứng dụng để không bị ghi đè khi deploy.
+// Lưu tệp minh chứng trên đĩa, ngoài thư mục ứng dụng để không bị ghi đè khi deploy.
 public class FileStorageService
 {
     private readonly StorageOptions _options;
@@ -29,7 +29,7 @@ public class FileStorageService
 
     public int MaxFileBytes => _options.MaxFileBytes;
 
-    /// Lưu nội dung tệp và trả về đường dẫn tương đối để ghi vào cơ sở dữ liệu.
+    // Lưu nội dung tệp và trả về đường dẫn tương đối để ghi vào cơ sở dữ liệu.
     public async Task<string> SaveAsync(string relativeFolder, string fileName, Stream content, CancellationToken ct = default)
     {
         var folder = Path.Combine(_root, relativeFolder);
@@ -46,7 +46,7 @@ public class FileStorageService
         return Path.Combine(relativeFolder, stored);
     }
 
-    /// Mở tệp để tải về. Trả về null nếu đường dẫn không tồn tại.
+    // Mở tệp để tải về. Trả về null nếu đường dẫn không tồn tại.
     public Stream? Open(string relativePath)
     {
         var full = ResolvePath(relativePath);
@@ -61,17 +61,18 @@ public class FileStorageService
         if (File.Exists(full)) File.Delete(full);
     }
 
-    /// Chặn đường dẫn trồi ra ngoài thư mục lưu trữ.
+    // Chặn đường dẫn trồi ra ngoài thư mục lưu trữ.
     private string ResolvePath(string relativePath)
     {
         var full = Path.GetFullPath(Path.Combine(_root, relativePath));
         var root = Path.GetFullPath(_root);
-        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        var relative = Path.GetRelativePath(root, full);
+        if (relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             throw new InvalidOperationException("Đường dẫn tệp không hợp lệ.");
         return full;
     }
 
-    /// Đoán loại tệp để hiển thị đúng (ảnh hay tệp thường).
+    // Đoán loại tệp để hiển thị đúng (ảnh hay tệp thường).
     public static string GuessKind(string contentType, string fileName)
     {
         if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) return "image";
@@ -79,7 +80,7 @@ public class FileStorageService
         return ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp" or ".svg" ? "image" : "file";
     }
 
-    /// Kiểm tra tên tệp an toàn để lưu và hiển thị.
+    // Kiểm tra tên tệp an toàn để lưu và hiển thị.
     public static string SanitizeFileName(string name)
     {
         var clean = Path.GetFileName(name.Replace('\\', '/')).Trim();

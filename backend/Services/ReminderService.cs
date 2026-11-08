@@ -4,18 +4,14 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Quét các quy tắc nhắc việc và tạo thông báo nhắc việc liên tục.
-///
-/// Quy tắc: mỗi (task, user) có một chu kỳ nhắc. Mỗi chu kỳ chỉ sinh một thông báo
-/// cho mỗi "slot" (số nguyên = số chu kỳ đã trôi qua), nên không gửi trùng.
-/// Nhắc dừng khi công việc đã xong, quá hạn, hoặc rơi vào khung giờ im lặng.
+// Quét các quy tắc nhắc việc và tạo thông báo nhắc việc liên tục.
 public class ReminderService
 {
     private readonly AppDbContext _db;
 
     public ReminderService(AppDbContext db) => _db = db;
 
-    /// Sinh thông báo nhắc việc cho các quy tắc đến hạn. Trả về số thông báo đã tạo.
+    // Sinh thông báo nhắc việc cho các quy tắc đến hạn. Trả về số thông báo đã tạo.
     public async Task<int> TickAsync(CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
@@ -91,7 +87,7 @@ public class ReminderService
         return created;
     }
 
-    /// Khung giờ im lặng không gửi thông báo. Khoảng qua đêm được hiểu là khoảng nằm gọn.
+    // Khung giờ im lặng không gửi thông báo. Khoảng qua đêm được hiểu là khoảng nằm gọn.
     private static bool IsQuietHour(UserSettings settings, DateTimeOffset now)
     {
         if (settings.QuietHoursStart is null || settings.QuietHoursEnd is null) return false;
@@ -105,7 +101,7 @@ public class ReminderService
     }
 }
 
-/// Tiến trình nền quét nhắc việc mỗi phút.
+// Tiến trình nền quét nhắc việc mỗi phút.
 public class ReminderScheduler : BackgroundService
 {
     private readonly IServiceProvider _services;

@@ -3,9 +3,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Data;
 
-/// Mapping bám sát <c>database/001_init.sql</c>: tên bảng, cột, khóa chính,
-/// khóa ngoại (kể cả khóa ngoại composite) và index đều giữ nguyên theo SQL.
-/// </summary>
+// Mapping bám sát database/001_init.sql : tên bảng, cột, khóa chính,
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
@@ -402,9 +400,7 @@ public class AppDbContext : DbContext
         ApplySnakeCaseColumns(b);
     }
 
-    /// 001_init.sql tạo cột theo quy ước snake_case (id, email, full_name...).
-    /// EF Core mặc định lấy đúng tên property nên sinh SQL "u"."Id" — không tồn tại trong Postgres.
-    /// Hàm này đặt lại tên cột cho mọi property chưa được map thủ công.
+    // 001_init.sql tạo cột theo quy ước snake_case (id, email, full_name...).
     private static void ApplySnakeCaseColumns(ModelBuilder b)
     {
         foreach (var entity in b.Model.GetEntityTypes())

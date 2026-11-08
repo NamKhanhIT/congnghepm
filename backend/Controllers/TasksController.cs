@@ -72,7 +72,7 @@ public class TasksController : ControllerBase
     }
 
     [HttpGet("my/tasks")]
-    /// Công việc được giao cho người đang đăng nhập, trên mọi dự án họ là thành viên.
+    // Công việc được giao cho người đang đăng nhập, trên mọi dự án họ là thành viên.
     public async Task<ActionResult<MyTaskListResponse>> MyTasks(
         [FromQuery] string? status,
         [FromQuery] int page = 1,
@@ -418,7 +418,7 @@ public class TasksController : ControllerBase
             throw ApiException.BadRequest("ASSIGNEE_NOT_IN_PROJECT", "Người phụ trách phải là thành viên của dự án.");
     }
 
-    /// Kiểm tra một quyền cụ thể theo ma trận phân quyền của dự án.
+    // Kiểm tra một quyền cụ thể theo ma trận phân quyền của dự án.
     private async Task RequirePermissionAsync(Guid projectId, Guid userId, string role, string permission, CancellationToken ct)
     {
         if (!await _access.HasPermissionAsync(projectId, userId, role, permission, ct))
@@ -434,8 +434,7 @@ public class TasksController : ControllerBase
         _ => status
     };
 
-    /// Cấp số task atomic: UPDATE ... RETURNING chạy trong chính transaction hiện tại.
-    /// Dùng ADO.NET trực tiếp vì SqlQuery của EF Core không chạy được câu lệnh DML có RETURNING.
+    // Cấp số task atomic: UPDATE ... RETURNING chạy trong chính transaction hiện tại.
     private async Task<int> NextTaskNumberAsync(Guid projectId, CancellationToken ct)
     {
         var connection = _db.Database.GetDbConnection();
@@ -454,7 +453,7 @@ public class TasksController : ControllerBase
         return Convert.ToInt32(result);
     }
 
-    /// Các cặp trạng thái được phép đi qua. Quyền manager được kiểm tra riêng.
+    // Các cặp trạng thái được phép đi qua. Quyền manager được kiểm tra riêng.
     private static bool IsKnownTransition(string current, string next)
         => (current, next) switch
         {
@@ -466,7 +465,7 @@ public class TasksController : ControllerBase
             _ => false
         };
 
-    /// Chuyển trạng thái chỉ trưởng dự án mới làm được.
+    // Chuyển trạng thái chỉ trưởng dự án mới làm được.
     private static bool RequiresManager(string current, string next)
         => (current, next) is ("review", "done") or ("review", "doing");
 

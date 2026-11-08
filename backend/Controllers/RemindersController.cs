@@ -7,7 +7,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Nhắc việc liên tục cho một công việc. Mỗi người dùng tự đặt nhắc cho mình.
+// Nhắc việc liên tục cho một công việc. Mỗi người dùng tự đặt nhắc cho mình.
 [ApiController]
 [Route("api/tasks/{taskId:guid}/reminder")]
 public class RemindersController : ControllerBase
@@ -54,7 +54,7 @@ public class RemindersController : ControllerBase
     }
 
     [HttpPut]
-    /// Bật/tắt và điều chỉnh nhắc việc cho công việc hiện tại.
+    // Bật/tắt và điều chỉnh nhắc việc cho công việc hiện tại.
     public async Task<ActionResult<TaskReminderDto>> Set(
         Guid taskId, [FromBody] SetTaskReminderRequest request, CancellationToken ct)
     {

@@ -43,7 +43,7 @@ dotnet user-secrets set "ConnectionStrings:Default" "Host=127.0.0.1;Port=5432;Da
 dotnet run
 ```
 
-Backend chạy ở `http://localhost:5052`. Kiểm tra: `http://localhost:5052/api/health`.
+Backend chạy ở `http://localhost:5052`. Kiểm tra sống: `http://localhost:5052/api/health`; kiểm tra sẵn sàng kết nối database: `http://localhost:5052/api/health/ready`.
 
 Nếu `dotnet --list-sdks` chưa có .NET 10, máy hiện tại có thể dùng SDK trong dự án Văn phòng thông minh:
 
@@ -89,6 +89,19 @@ Bộ kiểm thử tự động gọi trực tiếp API backend (58 ca): đăng k
 # Backend phải đang chạy
 powershell -ExecutionPolicy Bypass -File .\scripts\e2e-api-test.ps1
 ```
+
+## Kiểm tra trước khi tạo PR
+
+```powershell
+dotnet restore .\backend\QuanLyDuAn.Api.csproj
+dotnet build .\backend\QuanLyDuAn.Api.csproj --configuration Release --no-restore
+Push-Location .\frontend
+npm ci
+npm run build
+Pop-Location
+```
+
+CI tự động chạy các bước build backend và frontend trong `.github/workflows/ci.yml` cho `main`, `develop` và Pull Request.
 
 ## Bảo mật
 

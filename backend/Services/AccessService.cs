@@ -4,12 +4,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Kiểm tra quyền theo từng dự án và tài nguyên ở backend.
-/// Workspace owner không tự động có quyền với project chưa được tham gia.
-///
-/// Ma trận phân quyền chi tiết: quyền mặc định lấy từ vai trò (manager/member),
-/// sau đó bảng project_permissions ghi đè từng quyền cho từng thành viên.
-/// </summary>
+// Kiểm tra quyền theo từng dự án và tài nguyên ở backend.
 public class AccessService
 {
     private readonly AppDbContext _db;
@@ -33,8 +28,7 @@ public class AccessService
         return member;
     }
 
-    /// Yêu cầu người dùng có một quyền cụ thể trong dự án.
-    /// Kiểm tra cả quyền mặc định theo vai trò lẫn ghi đè trong ma trận phân quyền.
+    // Yêu cầu người dùng có một quyền cụ thể trong dự án.
     public async Task<ProjectMember> RequirePermissionAsync(
         Guid projectId, Guid userId, string permission, CancellationToken ct = default)
     {
@@ -45,7 +39,7 @@ public class AccessService
         return member;
     }
 
-    /// Kiểm tra một quyền cụ thể mà không ném lỗi.
+    // Kiểm tra một quyền cụ thể mà không ném lỗi.
     public async Task<bool> HasPermissionAsync(
         Guid projectId, Guid userId, string role, string permission, CancellationToken ct = default)
     {
@@ -69,8 +63,7 @@ public class AccessService
         return grantedOverride ?? true;
     }
 
-    /// Ma trận quyền đầy đủ của một thành viên: quyền mặc định theo vai trò
-    /// kèm ghi đè của chính thành viên đó.
+    // Ma trận quyền đầy đủ của một thành viên: quyền mặc định theo vai trò kèm ghi đè của chính thành viên đó.
     public async Task<IReadOnlyDictionary<string, bool>> GetEffectivePermissionsAsync(
         Guid projectId, Guid userId, string role, CancellationToken ct = default)
     {
@@ -89,7 +82,7 @@ public class AccessService
         return result;
     }
 
-    /// Ma trận phân quyền của cả dự án: mỗi thành viên một hàng quyền.
+    // Ma trận phân quyền của cả dự án: mỗi thành viên một hàng quyền.
     public async Task<IReadOnlyList<ProjectPermissionMatrixRow>> GetMatrixAsync(
         Guid projectId, CancellationToken ct = default)
     {
@@ -149,7 +142,7 @@ public class AccessService
         => await _db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == userId, ct);
 }
 
-/// Một hàng của bảng phân quyền: thành viên và trạng thái từng quyền.
+// Một hàng của bảng phân quyền: thành viên và trạng thái từng quyền.
 public record ProjectPermissionMatrixRow(
     Guid UserId, string FullName, string Email, string Role, IReadOnlyList<ProjectPermissionCell> Permissions);
 

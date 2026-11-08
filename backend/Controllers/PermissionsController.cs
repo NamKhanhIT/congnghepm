@@ -6,8 +6,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Ma trận phân quyền chi tiết trong dự án.
-/// Vai trò (manager/member) vẫn là nền tảng, bảng này cho phép ghi đè từng quyền.
+// Ma trận phân quyền chi tiết trong dự án. Vai trò (manager/member) vẫn là nền tảng,
 [ApiController]
 [Route("api/projects/{projectId:guid}/permissions")]
 public class PermissionsController : ControllerBase
@@ -22,7 +21,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpGet]
-    /// Danh mục quyền và ma trận quyền theo từng thành viên.
+    // Danh mục quyền và ma trận quyền theo từng thành viên.
     public async Task<ActionResult<PermissionMatrixDto>> GetMatrix(Guid projectId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -43,7 +42,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpGet("{userId:guid}")]
-    /// Quyền hiệu lực của một thành viên (mặc định theo vai trò + ghi đè).
+    // Quyền hiệu lực của một thành viên (mặc định theo vai trò + ghi đè).
     public async Task<ActionResult<IReadOnlyList<PermissionCellDto>>> GetForMember(
         Guid projectId, Guid userId, CancellationToken ct)
     {
@@ -58,7 +57,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpPut("{userId:guid}")]
-    /// Lưu quyền của một thành viên. Quyền không nằm trong danh mục sẽ bị từ chối.
+    // Lưu quyền của một thành viên. Quyền không nằm trong danh mục sẽ bị từ chối.
     public async Task<ActionResult<IReadOnlyList<PermissionCellDto>>> SetForMember(
         Guid projectId, Guid userId, [FromBody] SetPermissionsRequest request, CancellationToken ct)
     {
@@ -138,7 +137,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpPost("reset/{userId:guid}")]
-    /// Xoá toàn bộ ghi đè của một thành viên, trả về quyền mặc định theo vai trò.
+    // Xoá toàn bộ ghi đè của một thành viên, trả về quyền mặc định theo vai trò.
     public async Task<ActionResult<IReadOnlyList<PermissionCellDto>>> ResetMember(
         Guid projectId, Guid userId, CancellationToken ct)
     {

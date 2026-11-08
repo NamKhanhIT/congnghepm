@@ -1,6 +1,6 @@
 namespace QuanLyDuAn.Api.Models;
 
-/// Hồ sơ và cấu hình cá nhân của một tài khoản.
+// Hồ sơ và cấu hình cá nhân của một tài khoản.
 public class UserSettings
 {
     public Guid UserId { get; set; }
@@ -15,8 +15,7 @@ public class UserSettings
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Ghi đè một quyền cụ thể cho một thành viên trong một dự án.
-/// Không có bản ghi thì quyền được suy ra từ vai trò (manager/member).
+// Ghi đè một quyền cụ thể cho một thành viên trong một dự án.
 public class ProjectPermission
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -31,7 +30,7 @@ public class ProjectPermission
     public DateTimeOffset GrantedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Thông báo trong ứng dụng. Bấm vào sẽ mở thẳng tài nguyên đích.
+// Thông báo trong ứng dụng. Bấm vào sẽ mở thẳng tài nguyên đích.
 public class Notification
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -51,7 +50,7 @@ public class Notification
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Nhắc việc liên tục cho một người dùng trên một công việc.
+// Nhắc việc liên tục cho một người dùng trên một công việc.
 public class TaskReminder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -67,7 +66,7 @@ public class TaskReminder
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Lời mời tham gia dự án, gửi qua module thông báo.
+// Lời mời tham gia dự án, gửi qua module thông báo.
 public class ProjectInvitation
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -85,7 +84,7 @@ public class ProjectInvitation
     public Guid? RespondedBy { get; set; }
 }
 
-/// Minh chứng kèm theo khi báo hoàn thành công việc (ảnh hoặc tệp).
+// Minh chứng kèm theo khi báo hoàn thành công việc (ảnh hoặc tệp).
 public class TaskAttachment
 {
     public Guid Id { get; set; } = Guid.NewGuid();

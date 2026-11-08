@@ -8,8 +8,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Hồ sơ cá nhân và cấu hình tài khoản: avatar, điện thoại, xác thực email,
-/// tuỳ chỉnh thông báo và nhắc việc.
+// Hồ sơ cá nhân và cấu hình tài khoản: avatar, điện thoại, xác thực email, tuỳ chỉnh thông báo và nhắc việc.
 [ApiController]
 [Route("api/profile")]
 public class ProfileController : ControllerBase
@@ -26,7 +25,7 @@ public class ProfileController : ControllerBase
     private const long AvatarMaxBytes = 2 * 1024 * 1024;
 
     [HttpPost("avatar")]
-    /// Tải ảnh đại diện của tài khoản lên. Trả về đường dẫn để frontend đưa vào hồ sơ.
+    // Tải ảnh đại diện của tài khoản lên. Trả về đường dẫn để frontend đưa vào hồ sơ.
     public async Task<ActionResult<AvatarUploadResultDto>> UploadAvatar(
         [FromBody] UploadAvatarRequest request, CancellationToken ct)
     {
@@ -78,7 +77,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpGet("avatar/{userId:guid}")]
-    /// Trả về ảnh đại diện để hiển thị trực tiếp trong thẻ <img>.
+    // Trả về ảnh đại diện để hiển thị trực tiếp trong thẻ .
     public async Task<IActionResult> GetAvatar(Guid userId, CancellationToken ct)
     {
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
@@ -200,8 +199,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpPost("email-verification/send")]
-    /// Tạo mã xác thực email. Mã trả về cho frontend chỉ ở môi trường phát triển,
-    /// vì hệ thống chưa cấu hình dịch vụ gửi email.
+    // Tạo mã xác thực email. Mã trả về cho frontend chỉ ở môi trường phát triển,
     public async Task<ActionResult<EmailVerificationResultDto>> SendEmailVerification(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

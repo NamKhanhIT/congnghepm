@@ -2,29 +2,29 @@ namespace QuanLyDuAn.Api.DTOs;
 
 // ---------- Sprint 3: ma tran phan quyen, thong bao, nhac viec, loi moi, minh chung, ho so ----------
 
-/// Định nghĩa một quyền trong danh mục.
+// Định nghĩa một quyền trong danh mục.
 public record PermissionDefinitionDto(
     string Key, string Group, string Label, string Description,
     bool DefaultForManager, bool DefaultForMember);
 
-/// Một ô của bảng phân quyền.
+// Một ô của bảng phân quyền.
 public record PermissionCellDto(string Permission, bool Granted);
 
-/// Một hàng của bảng phân quyền (một thành viên).
+// Một hàng của bảng phân quyền (một thành viên).
 public record PermissionMatrixRowDto(
     Guid UserId, string FullName, string Email, string Role, IReadOnlyList<PermissionCellDto> Permissions);
 
-/// Toàn bộ ma trận phân quyền của dự án.
+// Toàn bộ ma trận phân quyền của dự án.
 public record PermissionMatrixDto(
     IReadOnlyList<PermissionDefinitionDto> Definitions,
     IReadOnlyList<string> Groups,
     IReadOnlyList<PermissionMatrixRowDto> Rows,
     IReadOnlyList<string> AlwaysGranted);
 
-/// Lưu quyền của một thành viên trong dự án.
+// Lưu quyền của một thành viên trong dự án.
 public record SetPermissionsRequest(IReadOnlyList<string> Granted, IReadOnlyList<string> Denied);
 
-/// Đổi vai trò của thành viên trong dự án.
+// Đổi vai trò của thành viên trong dự án.
 public record ChangeProjectRoleRequest(string Role);
 
 // ---------- Thông báo ----------
@@ -88,31 +88,31 @@ public record UpdateUserSettingsRequest(
     int DefaultReminderMinutes, int ReminderStartBeforeMinutes,
     string? QuietHoursStart, string? QuietHoursEnd);
 
-/// Chuyển dự án sang không gian làm việc khác.
+// Chuyển dự án sang không gian làm việc khác.
 public record TransferProjectRequest(Guid WorkspaceId, string Code);
 
-/// Xoá dự án: phải nhập đúng mã dự án để xác nhận.
+// Xoá dự án: phải nhập đúng mã dự án để xác nhận.
 public record DeleteProjectRequest(string ConfirmCode);
 
-/// Tạo không gian làm việc mới kèm các dự án có sẵn được chọn.
+// Tạo không gian làm việc mới kèm các dự án có sẵn được chọn.
 public record CreateWorkspaceWithProjectsRequest(
     string Name, IReadOnlyList<Guid>? ProjectIds, IReadOnlyDictionary<Guid, string>? Codes);
 
-/// Kết quả tạo không gian làm việc kèm dự án.
+// Kết quả tạo không gian làm việc kèm dự án.
 public record CreateWorkspaceWithProjectsResponse(WorkspaceDto Workspace, IReadOnlyList<ProjectDto> Projects);
 
-/// Thêm dự án có sẵn vào không gian làm việc.
+// Thêm dự án có sẵn vào không gian làm việc.
 public record AttachProjectsRequest(IReadOnlyList<Guid>? ProjectIds, IReadOnlyDictionary<Guid, string>? Codes);
 
-/// Dự án có thể chuyển vào không gian làm việc.
+// Dự án có thể chuyển vào không gian làm việc.
 public record TransferableProjectDto(Guid Id, string Code, string Name, string WorkspaceName, Guid WorkspaceId);
 
-/// Kết quả gửi mã xác thực email. Mã chỉ được trả về trong môi trường phát triển.
+// Kết quả gửi mã xác thực email. Mã chỉ được trả về trong môi trường phát triển.
 public record EmailVerificationResultDto(
     bool Sent, string? Code, DateTimeOffset? ExpiresAt, string Message);
 
-/// Kết quả tải ảnh đại diện lên.
+// Kết quả tải ảnh đại diện lên.
 public record AvatarUploadResultDto(string Url, int SizeBytes);
 
-/// Yêu cầu tải ảnh đại diện lên.
+// Yêu cầu tải ảnh đại diện lên.
 public record UploadAvatarRequest(string FileName, string ContentType, string ContentBase64);

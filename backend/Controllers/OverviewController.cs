@@ -7,8 +7,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Màn "Tổng quan": gom số liệu công việc của mọi dự án người dùng là thành viên.
-/// Chỉ đọc dữ liệu đã được phân quyền — không có đường tắt bỏ qua kiểm tra thành viên.
+// Màn "Tổng quan": gom số liệu công việc của mọi dự án người dùng là thành viên.
 [ApiController]
 [Route("api")]
 public class OverviewController : ControllerBase

@@ -7,7 +7,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Minh chứng hoàn thành công việc: ảnh hoặc tệp đính kèm khi báo hoàn thành.
+// Minh chứng hoàn thành công việc: ảnh hoặc tệp đính kèm khi báo hoàn thành.
 [ApiController]
 [Route("api/tasks/{taskId:guid}/attachments")]
 public class AttachmentsController : ControllerBase
@@ -44,7 +44,7 @@ public class AttachmentsController : ControllerBase
     }
 
     [HttpPost]
-    /// Tải minh chứng lên. Dung lượng tối đa lấy từ cấu hình Storage.
+    // Tải minh chứng lên. Dung lượng tối đa lấy từ cấu hình Storage.
     public async Task<ActionResult<TaskAttachmentDto>> Upload(
         Guid taskId, [FromBody] UploadAttachmentRequest request, CancellationToken ct)
     {
@@ -117,7 +117,7 @@ public class AttachmentsController : ControllerBase
     }
 
     [HttpGet("{attachmentId:guid}")]
-    /// Tảy tệp minh chứng về máy.
+    // Tảy tệp minh chứng về máy.
     public async Task<IActionResult> Download(Guid taskId, Guid attachmentId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

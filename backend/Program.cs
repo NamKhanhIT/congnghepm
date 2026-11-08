@@ -32,6 +32,7 @@ app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value ?? string.Empty;
     var isPublic = path.Equals("/api/health", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/api/health/ready", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/api/webhooks/", StringComparison.OrdinalIgnoreCase)
         || path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase)
         || path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase);
@@ -84,8 +85,7 @@ app.Run();
 static bool IsWriteMethod(string method) =>
     method is "POST" or "PUT" or "PATCH" or "DELETE";
 
-/// Origin phải khớp với host của request, hoặc request không kèm Origin (client không phải trình duyệt).
-/// Nếu cấu hình App:PublicOrigins thì các origin đó cũng được chấp nhận (trường hợp frontend chạy khác cổng).
+// Origin phải khớp với host của request, hoặc request không kèm Origin (client không phải trình duyệt).
 static bool HasSameOrigin(HttpRequest request)
 {
     var origin = request.Headers.Origin.FirstOrDefault();

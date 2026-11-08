@@ -8,8 +8,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Lời mời tham gia dự án: trưởng dự án nhập email hoặc tên đăng nhập,
-/// hệ thống gửi lời mời qua module thông báo cho người nhận.
+// Lời mời tham gia dự án: trưởng dự án nhập email hoặc tên đăng nhập,
 [ApiController]
 [Route("api")]
 public class InvitationsController : ControllerBase
@@ -26,7 +25,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpPost("projects/{projectId:guid}/invitations")]
-    /// Gửi lời mời. Chấp nhận email hoặc tên đăng nhập của người được mời.
+    // Gửi lời mời. Chấp nhận email hoặc tên đăng nhập của người được mời.
     public async Task<ActionResult<ProjectInvitationDto>> Invite(
         Guid projectId, [FromBody] InviteProjectMemberRequest request, CancellationToken ct)
     {
@@ -107,7 +106,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpGet("projects/{projectId:guid}/invitations")]
-    /// Danh sách lời mời của dự án.
+    // Danh sách lời mời của dự án.
     public async Task<ActionResult<IReadOnlyList<ProjectInvitationDto>>> List(
         Guid projectId, CancellationToken ct)
     {
@@ -127,7 +126,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpGet("invitations")]
-    /// Các lời mời đang chờ của chính người đang đăng nhập.
+    // Các lời mời đang chờ của chính người đang đăng nhập.
     public async Task<ActionResult<IReadOnlyList<InvitationLookupDto>>> MyInvitations(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -157,7 +156,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpPost("invitations/{id:guid}/respond")]
-    /// Chấp nhận hoặc từ chối lời mời. Chỉ người được mời mới trả lời được.
+    // Chấp nhận hoặc từ chối lời mời. Chỉ người được mời mới trả lời được.
     public async Task<ActionResult<IReadOnlyList<InvitationLookupDto>>> Respond(
         Guid id, [FromBody] RespondInvitationRequest request, CancellationToken ct)
     {
@@ -221,7 +220,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpDelete("projects/{projectId:guid}/invitations/{invitationId:guid}")]
-    /// Thu hồi lời mời đang chờ.
+    // Thu hồi lời mời đang chờ.
     public async Task<ActionResult> Revoke(Guid projectId, Guid invitationId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

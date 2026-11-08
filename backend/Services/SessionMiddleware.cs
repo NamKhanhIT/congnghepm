@@ -7,8 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Đọc session từ cookie, gắn user vào HttpContext.User và kiểm tra CSRF cho request ghi.
-/// </summary>
+// Đọc session từ cookie, gắn user vào HttpContext.User và kiểm tra CSRF cho request ghi.
 public class SessionMiddleware
 {
     private readonly RequestDelegate _next;

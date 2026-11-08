@@ -8,9 +8,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Quản lý tài khoản, phiên đăng nhập và CSRF.
-/// Chỉ lưu hash mật khẩu, hash token phiên và hash CSRF trong database.
-/// </summary>
+// Quản lý tài khoản, phiên đăng nhập và CSRF. Chỉ lưu hash mật khẩu, hash token phiên và hash CSRF trong database.
 public class AuthService
 {
     public const string SessionCookieName = "qlda_session";
@@ -100,7 +98,7 @@ public class AuthService
         await _db.SaveChangesAsync(ct);
     }
 
-    /// So khớp CSRF bằng hash, dùng phép so sánh cố định thời gian.
+    // So khớp CSRF bằng hash, dùng phép so sánh cố định thời gian.
     public static bool CsrfMatches(string expectedHash, string? providedToken)
     {
         if (string.IsNullOrEmpty(providedToken)) return false;

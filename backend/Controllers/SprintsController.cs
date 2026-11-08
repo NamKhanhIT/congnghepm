@@ -36,7 +36,7 @@ public class SprintsController : ControllerBase
     }
 
     [HttpGet("sprints/{id:guid}/summary")]
-    /// Tiến độ của một sprint: tổng số việc, đã xong, còn dở, quá hạn.
+    // Tiến độ của một sprint: tổng số việc, đã xong, còn dở, quá hạn.
     public async Task<ActionResult<SprintSummaryDto>> Summary(Guid id, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

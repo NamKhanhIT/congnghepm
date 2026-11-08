@@ -1,10 +1,6 @@
 namespace QuanLyDuAn.Api.Services;
 
-/// Danh mục quyền chi tiết trong một dự án.
-///
-/// Mỗi quyền thuộc một nhóm (module) và có mô tả để hiển thị trong bảng phân quyền.
-/// Quyền của vai trò mặc định: manager có toàn bộ, member chỉ có nhóm công việc.
-/// Bảng project_permissions có thể ghi đè từng quyền cho từng thành viên.
+// Danh mục quyền chi tiết trong một dự án. Mỗi quyền thuộc một nhóm (module) và có mô tả để hiển thị trong bảng...
 public static class ProjectPermissions
 {
     public sealed record Definition(
@@ -15,7 +11,7 @@ public static class ProjectPermissions
         bool DefaultForManager,
         bool DefaultForMember);
 
-    /// Nhóm quyền theo module, thứ tự hiển thị trong bảng phân quyền.
+    // Nhóm quyền theo module, thứ tự hiển thị trong bảng phân quyền.
     public static readonly string[] Groups =
     [
         "Tổng quan dự án",
@@ -133,7 +129,7 @@ public static class ProjectPermissions
     public static Definition? Find(string key)
         => Index.TryGetValue(key, out var definition) ? definition : null;
 
-    /// Danh sách quyền mặc định theo vai trò trong dự án.
+    // Danh sách quyền mặc định theo vai trò trong dự án.
     public static IReadOnlyList<string> DefaultsFor(string role)
     {
         var isManager = role == "manager";
@@ -143,7 +139,7 @@ public static class ProjectPermissions
             .ToList();
     }
 
-    /// Quyền mà mọi thành viên đều có, không thể tắt (để không tự khoá mình ra khỏi dự án).
+    // Quyền mà mọi thành viên đều có, không thể tắt (để không tự khoá mình ra khỏi dự án).
     public static readonly string[] AlwaysGranted =
     [
         "project.view",

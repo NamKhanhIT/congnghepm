@@ -6,8 +6,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Module thông báo trong ứng dụng: công việc đến, công việc được giao,
-/// lời mời dự án và nhắc việc liên tục. Bấm vào thông báo sẽ mở thẳng tài nguyên đích.
+// Module thông báo trong ứng dụng: công việc đến, công việc được giao, lời mời dự án và nhắc việc liên tục.
 [ApiController]
 [Route("api/notifications")]
 public class NotificationsController : ControllerBase
@@ -58,7 +57,7 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpPost("read")]
-    /// Đánh dấu đã đọc. Gửi danh sách rỗng nghĩa là đánh dấu toàn bộ.
+    // Đánh dấu đã đọc. Gửi danh sách rỗng nghĩa là đánh dấu toàn bộ.
     public async Task<ActionResult<int>> MarkRead([FromBody] MarkNotificationsReadRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -75,7 +74,7 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    /// Chi tiết một thông báo, kèm đường dẫn điều hướng tới tài nguyên đích.
+    // Chi tiết một thông báo, kèm đường dẫn điều hướng tới tài nguyên đích.
     public async Task<ActionResult<NotificationDto>> Get(Guid id, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

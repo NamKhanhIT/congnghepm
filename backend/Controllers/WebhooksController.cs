@@ -7,8 +7,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Nhận webhook GitHub. Endpoint này không dùng session cookie và bắt buộc xác minh chữ ký.
-/// </summary>
+// Nhận webhook GitHub. Endpoint này không dùng session cookie và bắt buộc xác minh chữ ký.
 [ApiController]
 [Route("api/webhooks")]
 public class WebhooksController : ControllerBase

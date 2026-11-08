@@ -59,8 +59,7 @@ public class WorkspacesController : ControllerBase
     }
 
     [HttpPost("with-projects")]
-    /// Tạo không gian làm việc mới kèm các dự án có sẵn được chọn.
-    /// Dự án được thêm vào sẽ chuyển sang không gian mới, người tạo là trưởng dự án.
+    // Tạo không gian làm việc mới kèm các dự án có sẵn được chọn.
     public async Task<ActionResult<CreateWorkspaceWithProjectsResponse>> CreateWithProjects(
         [FromBody] CreateWorkspaceWithProjectsRequest request, CancellationToken ct)
     {
@@ -209,8 +208,7 @@ public class WorkspacesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/projects/attach")]
-    /// Thêm dự án có sẵn (thuộc không gian khác) vào không gian này.
-    /// Người thêm phải là trưởng của dự án đó, và dự án sẽ chuyển sang không gian mới.
+    // Thêm dự án có sẵn (thuộc không gian khác) vào không gian này.
     public async Task<ActionResult<IReadOnlyList<ProjectDto>>> AttachExistingProjects(
         Guid id, [FromBody] AttachProjectsRequest request, CancellationToken ct)
     {
@@ -308,7 +306,7 @@ public class WorkspacesController : ControllerBase
     }
 
     [HttpGet("{id:guid}/available-projects")]
-    /// Các dự án mà người dùng là trưởng và có thể chuyển vào không gian này.
+    // Các dự án mà người dùng là trưởng và có thể chuyển vào không gian này.
     public async Task<ActionResult<IReadOnlyList<TransferableProjectDto>>> AvailableProjects(
         Guid id, CancellationToken ct)
     {

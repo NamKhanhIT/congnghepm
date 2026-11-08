@@ -23,7 +23,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpGet]
-    /// Danh sách dự án người dùng được phép truy cập, kèm số liệu công việc để dựng màn "Tổng quan".
+    // Danh sách dự án người dùng được phép truy cập, kèm số liệu công việc để dựng màn "Tổng quan".
     public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> List(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -135,7 +135,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/members/{userId:guid}")]
-    /// Gỡ thành viên khỏi dự án. Người bị gỡ mất quyền truy cập ngay ở request kế tiếp.
+    // Gỡ thành viên khỏi dự án. Người bị gỡ mất quyền truy cập ngay ở request kế tiếp.
     public async Task<ActionResult> RemoveMember(Guid id, Guid userId, CancellationToken ct)
     {
         var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -172,8 +172,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/members/{userId:guid}/role")]
-    /// Đổi vai trò của một thành viên. Khi nâng lên manager, quyền mặc định
-    /// của vai trò mới sẽ áp dụng trong khi các ghi đè còn lại giữ nguyên.
+    // Đổi vai trò của một thành viên. Khi nâng lên manager,
     public async Task<ActionResult<ProjectMemberDto>> ChangeRole(
         Guid id, Guid userId, [FromBody] ChangeProjectRoleRequest request, CancellationToken ct)
     {
@@ -217,8 +216,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transfer")]
-    /// Chuyển dự án sang không gian làm việc khác.
-    /// Thành viên của dự án phải là thành viên của không gian đích, nếu không sẽ bị gỡ.
+    // Chuyển dự án sang không gian làm việc khác. Thành viên của dự án phải là thành viên của không gian đích,
     public async Task<ActionResult<ProjectDto>> Transfer(
         Guid id, [FromBody] TransferProjectRequest request, CancellationToken ct)
     {
@@ -308,8 +306,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    /// Xoá dự án cùng toàn bộ công việc, sprint và lịch sử của dự án.
-    /// Đây là thao tác không thể hoàn tác nên yêu cầu xác nhận rõ ràng.
+    // Xoá dự án cùng toàn bộ công việc, sprint và lịch sử của dự án.
     public async Task<ActionResult> Delete(Guid id, [FromBody] DeleteProjectRequest request, CancellationToken ct)
     {
         var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();

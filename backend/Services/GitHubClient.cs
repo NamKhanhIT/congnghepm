@@ -3,9 +3,7 @@ using System.Text.Json;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Gọi GitHub API để xác minh installation và repository trước khi liên kết.
-/// Khóa app chỉ nằm ở cấu hình phía server.
-/// </summary>
+// Gọi GitHub API để xác minh installation và repository trước khi liên kết. Khóa app chỉ nằm ở cấu hình phía server.
 public class GitHubClient
 {
     private readonly IConfiguration _config;
@@ -28,7 +26,7 @@ public class GitHubClient
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(AppId) && !string.IsNullOrWhiteSpace(AppClientId) && !string.IsNullOrWhiteSpace(AppClientSecret);
 
-    /// Xác minh repository thuộc installation được cấp quyền.
+    // Xác minh repository thuộc installation được cấp quyền.
     public async Task<VerifiedRepository?> GetRepositoryAsync(long installationId, long repositoryId, CancellationToken ct = default)
     {
         if (!IsConfigured)
@@ -70,7 +68,7 @@ public class GitHubClient
         return uri.Host is "github.com" or "www.github.com";
     }
 
-    /// Đổi khóa riêng của GitHub App thành JWT rồi đổi installation token.
+    // Đổi khóa riêng của GitHub App thành JWT rồi đổi installation token.
     private async Task<string?> GetInstallationTokenAsync(long installationId, CancellationToken ct)
     {
         var privateKey = AppPrivateKey?.Replace("\\n", "\n");
@@ -99,7 +97,7 @@ public class GitHubClient
     }
 }
 
-/// Tạo JWT RS256 cho GitHub App.
+// Tạo JWT RS256 cho GitHub App.
 public static class GitHubJwt
 {
     public static string Create(string privateKeyPem, string appId, string? appSlug)
