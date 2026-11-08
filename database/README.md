@@ -7,7 +7,7 @@ Schema của bản MVP nằm trong `001_init.sql`. File tạo 14 bảng trong m�
 - PostgreSQL 18 đang chạy trên máy.
 - Database phát triển `quanlyduan_dev` đã có đủ **14 bảng** (đã kiểm tra).
 - Backend dùng EF Core 10 + Npgsql, đọc chuỗi kết nối từ User Secrets `quanlyduan-api`.
-- File `001_init.sql` vẫn là nguồn chuẩn của schema; backend **không** dùng `EnsureCreated`/`Migrate` để tạo bảng.
+- Migration EF Core `202611020001_InitialPrototype` tạo cùng schema cho database prototype mới. File `001_init.sql` vẫn được giữ để cài thủ công và đối chiếu; backend không tự chạy migration khi khởi động.
 
 ## Áp dụng schema vào database mới
 
@@ -35,8 +35,19 @@ Kết quả mong đợi: `14`.
 
 Backend không chạy bằng superuser. Cần role riêng `qlda_app` và các grant trên bảng/sequence (xem mục "Chạy trên máy" trong `README.md` ở thư mục gốc). Nếu báo `permission denied for table ...`, đó là do thiếu grant — cấp lại rồi thử, không cần tạo lại bảng.
 
+## Chạy migration cho prototype
+
+Từ thư mục `backend`, sau khi cấu hình connection string trỏ tới database rỗng bằng tài khoản có quyền `CREATE` trên schema `public`:
+
+```bash
+dotnet tool restore
+dotnet ef database update
+```
+
+Migration tạo 14 bảng và `__EFMigrationsHistory`. Sau khi chạy xong, đổi connection string runtime về role ứng dụng `qlda_app` chỉ có quyền sử dụng schema và thao tác dữ liệu. Không chạy migration trên database đã được tạo bằng `001_init.sql`, vì các bảng đã tồn tại.
+
 ## Quản lý thay đổi schema
 
-File SQL ban đầu là nguồn chuẩn hiện tại. Chưa tạo EF Core Migration. Khi chuyển sang migrations, cần baseline cẩn thận để không tạo lại các bảng hiện có. Xem mục 4 và 11 trong đặc tả (`SPEC_CURSOR.md`).
+Migration prototype và `001_init.sql` cần được cập nhật đồng bộ khi thay đổi schema. Migration khởi tạo chỉ dành cho database mới; database đã có schema từ SQL không được áp dụng lại migration này.
 
 Lưu ý khi đổi schema: `Data/AppDbContext.cs` ánh xạ tên cột theo convention `snake_case` (PascalCase → snake_case). Cột mới phải viết theo convention đó, nếu không EF sẽ sinh truy vấn sai tên cột.
