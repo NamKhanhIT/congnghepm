@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Việc của tôi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#C93C12}a:hover{color:#962D0C}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 900px; background: #F4F6F8; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px; line-height: 1.55">
+<div style="flex: 0 0 248px; display: flex"><dc-import name="Sidebar" active="mine" hint-size="248px,900px"></dc-import></div>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid #DEE3EA; flex-wrap: wrap">
+<b style="font-size: 13.5px">Việc của tôi</b>
+<button type="button" style="margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 32px; min-width: 240px; padding: 0 6px 0 10px; border: 1px solid #DEE3EA; border-radius: 6px; background: #FFFFFF; color: #5C6878; font: 13px 'Literata', Georgia, serif"><dc-import name="Icon" glyph="search" size="14" hint-size="14px,14px"></dc-import> Tìm dự án, trang, lệnh… <span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 5px; border: 1px solid #DEE3EA; border-radius: 4px">Ctrl K</span></button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #C93C12; border-radius: 6px; background: #C93C12; color: #FFFFFF; font: 600 13.5px 'Literata', Georgia, serif"><dc-import name="Icon" glyph="plus" size="14" hint-size="14px,14px"></dc-import> Tạo công việc</button>
+<button type="button" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border: 1px solid #DEE3EA; border-radius: 999px; background: #FFFFFF; font: 600 13.5px 'Literata', Georgia, serif; color: #18202B"><span style="width: 26px; height: 26px; border-radius: 50%; background: #2E7D5B; color: #FFFFFF; font-size: 11px; display: inline-flex; align-items: center; justify-content: center">NK</span> Nguyễn Nam Khánh</button>
+</header>
+
+<main style="padding: 20px 28px 48px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-family: 'Literata', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.2">Việc của tôi</h1>
+<p style="margin: 6px 0 0; color: #5C6878">6 việc đang mở, 2 việc trễ hạn, trên 3 dự án.</p>
+</div>
+<div role="tablist" style="display: inline-flex; padding: 2px; border-radius: 6px; background: #EEF1F5">
+<button type="button" role="tab" aria-selected="true" style="min-height: 30px; padding: 0 12px; border: 0; border-radius: 4px; background: #FFFFFF; box-shadow: 0 0 0 1px #DEE3EA; font: 600 13px 'Literata', Georgia, serif; color: #18202B">Được giao cho tôi</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 30px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; font: 600 13px 'Literata', Georgia, serif; color: #3C4757">Chờ tôi duyệt <span style="display: inline-flex; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 999px; background: #C93C12; color: #FFFFFF; font-size: 11px; align-items: center; justify-content: center">2</span></button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #EBEEF2">
+<div style="display: inline-flex; padding: 2px; border-radius: 6px; background: #EEF1F5">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5">
+<button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="min-height: 28px; padding: 0 10px; border: 0; border-radius: 4px; font: 600 12.5px 'Literata', Georgia, serif; background: {{f.bg}}; color: {{f.ink}}; box-shadow: {{f.ring}}">{{f.label}}</button>
+</sc-for>
+</div>
+<label style="flex: 1 1 220px; max-width: 320px; position: relative; display: flex; align-items: center">
+<span style="position: absolute; left: 10px; color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="search" size="14" hint-size="14px,14px"></dc-import></span>
+<input aria-label="Tìm công việc" placeholder="Tìm theo mã hoặc tiêu đề" style="width: 100%; height: 32px; border: 1px solid #7D8796; border-radius: 6px; padding: 0 10px 0 32px; font: 13.5px 'Literata', Georgia, serif; box-sizing: border-box">
+</label>
+<select aria-label="Lọc theo dự án" style="height: 32px; border: 1px solid #7D8796; border-radius: 6px; padding: 0 10px; font: 13.5px 'Literata', Georgia, serif; background: #FFFFFF"><option>Mọi dự án</option><option>DA · Hệ thống quản lý dự án</option><option>WEB · Website khoa CNTT</option></select>
+<select aria-label="Sắp xếp" style="height: 32px; border: 1px solid #7D8796; border-radius: 6px; padding: 0 10px; font: 13.5px 'Literata', Georgia, serif; background: #FFFFFF"><option>Sắp xếp theo hạn chót</option><option>Theo ưu tiên</option><option>Mới cập nhật</option></select>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div style="display: flex; gap: 8px; padding: 6px 16px; background: #F9FAFB; border-bottom: 1px solid #EBEEF2; font-size: 12px; font-weight: 600; color: {{g.ink}}">{{g.label}} <span style="font-weight: 500; color: #8590A0">{{g.count}}</span></div>
+<sc-for list="{{g.items}}" as="t" hint-placeholder-count="2">
+<button type="button" onClick="{{t.pick}}" style="width: 100%; border: 0; border-bottom: 1px solid #EBEEF2; text-align: left; font: inherit; color: inherit; display: grid; grid-template-columns: 72px minmax(0, 1fr) 52px 24px 104px 112px 120px; align-items: center; gap: 12px; min-height: 40px; padding: 6px 16px; background: {{t.rowBg}}">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5C6878">{{t.code}}</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{t.title}}</span>
+<span style="justify-self: start; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 4px; background: #EEF1F5; color: #3C4757">{{t.project}}</span>
+<span style="display: inline-flex; align-items: flex-end; gap: 2px; height: 12px"><span style="width: 3px; height: 5px; border-radius: 1px; background: {{t.p1}}"></span><span style="width: 3px; height: 8px; border-radius: 1px; background: {{t.p2}}"></span><span style="width: 3px; height: 12px; border-radius: 1px; background: {{t.p3}}"></span></span>
+<span style="justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: {{t.stBg}}; color: {{t.stInk}}"><span style="width: 7px; height: 7px; border-radius: 50%; background: currentColor"></span>{{t.status}}</span>
+<span style="text-align: right; font-size: 13px; color: {{t.dueInk}}">{{t.due}}</span>
+<span style="justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font-size: 12.5px; font-weight: 600; color: #18202B">{{t.action}}</span>
+</button>
+</sc-for>
+</sc-for>
+</section>
+
+<aside style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #EBEEF2"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5C6878">{{sel.code}}</span><span style="font-size: 12.5px; color: #5C6878">Bấm một dòng để xem</span></div>
+<div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Literata', Georgia, serif; font-size: 22px; font-weight: 600; line-height: 1.3">{{sel.title}}</h2>
+<dl style="display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13.5px">
+<dt style="color: #5C6878">Dự án</dt><dd style="margin: 0">{{sel.projectName}}</dd>
+<dt style="color: #5C6878">Trạng thái</dt><dd style="margin: 0"><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: {{sel.stBg}}; color: {{sel.stInk}}">{{sel.status}}</span></dd>
+<dt style="color: #5C6878">Ưu tiên</dt><dd style="margin: 0">{{sel.priLabel}}</dd>
+<dt style="color: #5C6878">Hạn chót</dt><dd style="margin: 0; color: {{sel.dueInk}}">{{sel.due}}</dd>
+<dt style="color: #5C6878">Sprint</dt><dd style="margin: 0">Sprint 7</dd>
+</dl>
+<div><div style="font-size: 13px; font-weight: 600; color: #3C4757">Mô tả</div><p style="margin: 4px 0 0; font-size: 13.5px; color: #3C4757">Tiêu chí chấp nhận: tải lên tệp minh chứng tối đa 10 MB, xem trước ảnh, trưởng dự án xoá được tệp sai. Liên kết commit có mã công việc trong thông điệp.</p></div>
+<a href="ChiTietDuAn.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; color: #18202B; font-weight: 600; text-decoration: none">Mở trong dự án — minh chứng, lịch sử, commit</a>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { filter: 'open', selected: 'DA-41' }; }
+renderVals() {
+var self = this;
+var ST = {
+todo: { label: 'Chưa làm', bg: '#EEF1F5', ink: '#5C6878', action: 'Bắt đầu' },
+doing: { label: 'Đang làm', bg: '#E8EFFC', ink: '#2457C5', action: 'Gửi duyệt' },
+review: { label: 'Chờ duyệt', bg: '#FBF0D9', ink: '#8A5300', action: 'Về đang làm' },
+done: { label: 'Hoàn thành', bg: '#E3F3EA', ink: '#1F7A4D', action: 'Đã xong' }
+};
+var PR = {
+high: { l: 'Cao', c: ['#A8322A', '#A8322A', '#A8322A'] },
+medium: { l: 'Trung bình', c: ['#8A6A00', '#8A6A00', '#C3CBD6'] },
+low: { l: 'Thấp', c: ['#5C6878', '#C3CBD6', '#C3CBD6'] }
+};
+var raw = [
+{ code: 'DA-41', title: 'Đính kèm minh chứng', project: 'DA', projectName: 'Hệ thống quản lý dự án', pri: 'high', st: 'doing', due: 'Trễ 1 ngày', late: true, group: 'late' },
+{ code: 'DA-30', title: 'Thiết kế màn đăng nhập', project: 'DA', projectName: 'Hệ thống quản lý dự án', pri: 'medium', st: 'review', due: 'Trễ 2 ngày', late: true, group: 'late' },
+{ code: 'DA-32', title: 'Ma trận phân quyền dự án', project: 'DA', projectName: 'Hệ thống quản lý dự án', pri: 'high', st: 'review', due: 'Hôm nay 18:30', group: 'today' },
+{ code: 'WEB-88', title: 'Trang tuyển sinh: form đăng ký tư vấn', project: 'WEB', projectName: 'Website khoa CNTT', pri: 'medium', st: 'doing', due: 'Hôm nay 21:00', group: 'today' },
+{ code: 'DA-33', title: 'Bảng Kanban kéo thả', project: 'DA', projectName: 'Hệ thống quản lý dự án', pri: 'medium', st: 'doing', due: 'Ngày mai', group: 'week' },
+{ code: 'DA-35', title: 'Nhắc việc theo hạn chót', project: 'DA', projectName: 'Hệ thống quản lý dự án', pri: 'low', st: 'todo', due: '3 ngày nữa', group: 'week' },
+{ code: 'DA-31', title: 'API phiên đăng nhập và CSRF', project: 'DA', projectName: 'Hệ thống quản lý dự án', pri: 'medium', st: 'done', due: 'Xong hôm qua', group: 'done' }
+];
+var f = this.state.filter;
+var keep = raw.filter(function (t) { return f === 'all' ? true : f === 'open' ? t.st !== 'done' : t.st === f; });
+var items = keep.map(function (t) {
+var s = ST[t.st], p = PR[t.pri];
+return Object.assign({}, t, {
+status: s.label, stBg: s.bg, stInk: s.ink, action: s.action, priLabel: p.l, p1: p.c[0], p2: p.c[1], p3: p.c[2],
+dueInk: t.late ? '#A8322A' : '#3C4757',
+rowBg: t.code === self.state.selected ? '#FDF1EC' : '#FFFFFF',
+pick: function () { self.setState({ selected: t.code }); }
+});
+});
+var G = [{ key: 'late', label: 'Trễ hạn', ink: '#A8322A' }, { key: 'today', label: 'Hôm nay', ink: '#5C6878' }, { key: 'week', label: '7 ngày tới', ink: '#5C6878' }, { key: 'done', label: 'Đã hoàn thành', ink: '#5C6878' }];
+var groups = G.map(function (g) { var list = items.filter(function (t) { return t.group === g.key; }); return Object.assign({}, g, { items: list, count: list.length }); }).filter(function (g) { return g.items.length; });
+var sel = items.find(function (t) { return t.code === self.state.selected; }) || items[0] || Object.assign({}, raw[0], { status: 'Đang làm', stBg: '#E8EFFC', stInk: '#2457C5', priLabel: 'Cao', dueInk: '#A8322A' });
+var FL = [{ v: 'open', l: 'Đang mở' }, { v: 'todo', l: 'Chưa làm' }, { v: 'doing', l: 'Đang làm' }, { v: 'review', l: 'Chờ duyệt' }, { v: 'done', l: 'Hoàn thành' }, { v: 'all', l: 'Tất cả' }];
+return {
+groups: groups,
+sel: sel,
+filters: FL.map(function (x) {
+var on = x.v === f;
+return { label: x.l, on: on, bg: on ? '#FFFFFF' : 'transparent', ink: on ? '#18202B' : '#3C4757', ring: on ? '0 0 0 1px #DEE3EA' : 'none', pick: function () { self.setState({ filter: x.v }); } };
+})
+};
+}
+}
+</script>
+</body>
+</html>

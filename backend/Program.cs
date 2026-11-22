@@ -16,12 +16,14 @@ builder.Services.AddScoped<GitHubClient>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<FileStorageService>();
+builder.Services.AddScoped<SystemSettingsService>();
+builder.Services.AddScoped<AuditService>();
 builder.Services.AddHttpContextAccessor();
 
-// Nhắc việc liên tục được quét bởi tiến trình nền mỗi phút.
+// Quét nhắc việc mỗi phút
 builder.Services.AddHostedService<ReminderScheduler>();
 
-// Cấu hình lưu trữ tệp minh chứng.
+// Lưu trữ tệp
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
 
 var app = builder.Build();
@@ -32,9 +34,11 @@ app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value ?? string.Empty;
     var isPublic = path.Equals("/api/health", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/api/health/ready", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/api/webhooks/", StringComparison.OrdinalIgnoreCase)
         || path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase)
-        || path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase);
+        || path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/api/auth/config", StringComparison.OrdinalIgnoreCase);
 
     try
     {
@@ -44,15 +48,38 @@ app.Use(async (context, next) =>
             return;
         }
 
+        // Bắt buộc đổi mật khẩu tạm
+        if (!isPublic && context.User.MustChangePassword()
+            && !path.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase))
+        {
+            await ApiResults.ErrorAsync(context, 403, "PASSWORD_CHANGE_REQUIRED", "Bạn cần đặt mật khẩu mới trước khi tiếp tục.");
+            return;
+        }
+
+        // Khu quản trị
+        if (path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!context.User.IsSystemAdmin())
+            {
+                await ApiResults.ErrorAsync(context, 404, "NOT_FOUND", "Không tìm thấy tài nguyên.");
+                return;
+            }
+            if (!context.User.IsAdminElevated())
+            {
+                await ApiResults.ErrorAsync(context, 403, "ADMIN_ELEVATION_REQUIRED", "Nhập lại mật khẩu để vào chế độ quản trị.");
+                return;
+            }
+        }
+
         if (IsWriteMethod(context.Request.Method))
         {
-            // Kiểm tra Origin cho mọi request ghi từ trình duyệt, kể cả đăng nhập/đăng ký.
+            // Kiểm tra Origin
             if (!HasSameOrigin(context.Request))
             {
                 await ApiResults.ErrorAsync(context, 403, "ORIGIN_MISMATCH", "Yêu cầu đến từ nguồn khác không được phép.");
                 return;
             }
-            // Webhook GitHub không dùng phiên nên không có CSRF token.
+            // Kiểm tra CSRF
             if (!isPublic)
             {
                 var csrfHash = context.User.CsrfHash();
@@ -84,8 +111,7 @@ app.Run();
 static bool IsWriteMethod(string method) =>
     method is "POST" or "PUT" or "PATCH" or "DELETE";
 
-/// Origin phải khớp với host của request, hoặc request không kèm Origin (client không phải trình duyệt).
-/// Nếu cấu hình App:PublicOrigins thì các origin đó cũng được chấp nhận (trường hợp frontend chạy khác cổng).
+// Kiểm tra Origin
 static bool HasSameOrigin(HttpRequest request)
 {
     var origin = request.Headers.Origin.FirstOrDefault();

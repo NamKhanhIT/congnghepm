@@ -1,7 +1,5 @@
 ﻿$ErrorActionPreference = "Stop"
-# Kiểm thử Sprint 3: ma tran phan quyen chi tiet, tuỳ biến dự án (sửa/xoá/chuyển),
-# minh chứng hoàn thanh, module thong bao, nha viec lien tuc, loi moi du an
-# va trang ho so + cau hinh tai khoan.
+# Kiểm thử Sprint 3
 $base = "http://localhost:5052"
 $pass = 0; $fail = 0
 function Check($name, $cond, $extra) {
@@ -43,7 +41,7 @@ function SwitchTo($email, $passw) {
 $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $passw = "Str0ng!Passw0rd"
 
-# ============ 1. nguoi quan tri du an ============
+# 1. Trưởng dự án
 $ownerEmail = "s3o_$stamp@example.com"
 $r = Api "POST" "/api/auth/register" @{ email=$ownerEmail; fullName="S3 Owner"; password=$passw }
 $ownerId = (Json $r).id
@@ -60,14 +58,13 @@ $r = Api "POST" "/api/workspaces/$wsId/projects" @{ code="S3P"; name="S3 Project
 $projectId = (Json $r).id
 Check "create project" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# ============ 2. thanh vien ============
+# 2. Thành viên
 $memberEmail = "s3m_$stamp@example.com"
 $r = Api "POST" "/api/auth/register" @{ email=$memberEmail; fullName="S3 Member"; password=$passw }
 $memberId = (Json $r).id
 Check "register member" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# ============ 3. ma tran phan quyen ============
-# Thanh vien phai thuoc khong gian lam viec truoc, roi moi la thanh vien du an.
+# 3. Ma trận phân quyền
 $r = Api "POST" "/api/workspaces/$wsId/members" @{ email=$memberEmail; role="member" }
 Check "them thanh vien vao khong gian" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
@@ -82,7 +79,7 @@ Check "matrix co nhom quyen" ($matrix.groups.Count -ge 5) "so nhom=$($matrix.gro
 Check "matrix co hang thanh vien" ($matrix.rows.Count -ge 1) "so hang=$($matrix.rows.Count)"
 Check "co quyen luon duoc cap" ($matrix.alwaysGranted.Count -gt 0) "always=$($matrix.alwaysGranted.Count)"
 
-# tat quyen tao cong viec cua thanh vien
+# Tắt quyền tạo việc của thành viên
 $denyList = @("task.create")
 $r = Api "PUT" "/api/projects/$projectId/permissions/$memberId" @{ granted=@(); denied=$denyList }
 Check "PUT permissions 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
@@ -92,12 +89,12 @@ $memberPerms = Json $r
 $createCell = $memberPerms | Where-Object { $_.permission -eq "task.create" }
 Check "quyen tao cong viec da bi tat" ($createCell.granted -eq $false) "granted=$($createCell.granted)"
 
-# thanh vien khong tao duoc cong viec
+# Thành viên không tạo được việc
 SwitchTo $memberEmail $passw | Out-Null
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="Tu choi"; description="x"; priority="medium" }
 Check "thanh vien thieu quyen bi tu choi 403" ($r.StatusCode -eq 403) "status=$($r.StatusCode)"
 
-# dat lai quyen
+# Đặt lại quyền
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "POST" "/api/projects/$projectId/permissions/reset/$memberId" @{}
 Check "reset permissions 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -107,23 +104,23 @@ $memberPerms = Json $r
 $createCell = $memberPerms | Where-Object { $_.permission -eq "task.create" }
 Check "reset trai ve quyen mac dinh" ($createCell.granted -eq $true) "granted=$($createCell.granted)"
 
-# ============ 4. minh chung hoan thanh ============
+# 4. Minh chứng
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S3 Task co minh chung"; description="Can minh chung"; priority="medium"; assigneeId=$memberId }
 $taskId = (Json $r).id
 Check "create task" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# chuyen sang doing truoc
+# Chuyển sang doing
 $r = Api "POST" "/api/tasks/$taskId/status" @{ status="doing"; version=1 }
 Check "task doing 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 $task = Json $r
 $version = $task.version
 
-# chuyen sang review khi chua co minh chung phai bi tu choi
+# Review khi chưa có minh chứng bị từ chối
 $r = Api "POST" "/api/tasks/$taskId/status" @{ status="review"; version=$version }
 Check "review thieu minh chung bi tu choi 400" ($r.StatusCode -eq 400) "status=$($r.StatusCode)"
 Check "ma loi EVIDENCE_REQUIRED" ($script:lastError -match "EVIDENCE_REQUIRED") $script:lastError
 
-# tai lenh minh chung (1x1 png)
+# Tải minh chứng lên
 $png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 $r = Api "POST" "/api/tasks/$taskId/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png; note="Ket qua" }
 Check "upload minh chung 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
@@ -136,16 +133,16 @@ $atts = Json $r
 Check "GET attachments 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 Check "danh sach minh chung co 1 muc" (@(Json $r).Count -eq 1) "count=$(@(Json $r).Count)"
 
-# tai lenh minh chung
+# Tải minh chứng về
 $r = Api "GET" "/api/tasks/$taskId/attachments/$($attachment.id)"
 Check "download minh chung 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# gio chuyen sang review
+# Chuyển sang review
 $r = Api "POST" "/api/tasks/$taskId/status" @{ status="review"; version=$version }
 Check "task review 200 khi co minh chung" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 $version = (Json $r).version
 
-# ============ 5. module thong bao ============
+# 5. Thông báo
 $r = Api "GET" "/api/notifications"
 $notif = Json $r
 Check "GET notifications 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -154,7 +151,7 @@ Check "co truong unreadCount" ($null -ne $notif.unreadCount) "unread=$($notif.un
 $r = Api "GET" "/api/notifications/unread-count"
 Check "GET unread-count 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# thanh vien nhan duoc thong bao khi task doi trang thai
+# Thành viên nhận thông báo đổi trạng thái
 SwitchTo $memberEmail $passw | Out-Null
 $r = Api "GET" "/api/notifications"
 $memberNotif = Json $r
@@ -171,7 +168,7 @@ if ($taskNotif) {
 $r = Api "POST" "/api/notifications/read" @{ ids=@() }
 Check "mark all read 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# ============ 6. nha viec lien tuc ============
+# 6. Nhắc việc
 $r = Api "GET" "/api/tasks/$taskId/reminder"
 $reminder = Json $r
 Check "GET reminder 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -187,9 +184,8 @@ Check "chu ky nha khong hop le bi tu choi 400" ($r.StatusCode -eq 400) "status=$
 $r = Api "DELETE" "/api/tasks/$taskId/reminder"
 Check "DELETE reminder 204" ($r.StatusCode -eq 204) "status=$($r.StatusCode)"
 
-# ============ 7. loi moi du an ============
+# 7. Lời mời dự án
 SwitchTo $ownerEmail $passw | Out-Null
-# Nguoi duoc moi phai co tai khoan va thuoc khong gian lam viec cua du an.
 $inviteeEmail = "s3i_$stamp@example.com"
 $r = Api "POST" "/api/auth/register" @{ email=$inviteeEmail; fullName="S3 Invitee"; password=$passw }
 $inviteeId = (Json $r).id
@@ -207,11 +203,11 @@ $r = Api "GET" "/api/projects/$projectId/invitations"
 Check "GET invitations 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 Check "danh sach loi moi co 1 muc" (@(Json $r).Count -eq 1) "count=$(@(Json $r).Count)"
 
-# gui lai loi moi se bi tu choi
+# Gửi lại lời mời bị từ chối
 $r = Api "POST" "/api/projects/$projectId/invitations" @{ email=$inviteeEmail; role="member" }
 Check "gui lai loi moi bi tu choi 409" ($r.StatusCode -eq 409) "status=$($r.StatusCode)"
 
-# nguoi duoc moi phan hoi
+# Người được mời phản hồi
 SwitchTo $inviteeEmail $passw | Out-Null
 $r = Api "GET" "/api/invitations"
 Check "GET my invitations 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -224,12 +220,12 @@ $r = Api "GET" "/api/projects/$projectId/members"
 $m = @(Json $r)
 Check "nguoi duoc moi da la thanh vien" ((@($m | Where-Object { $_.userId -eq $inviteeId })).Count -eq 1) "khong tim thay"
 
-# thong bao loi moi cho nguoi duoc moi
+# Thông báo lời mời
 $r = Api "GET" "/api/notifications"
 $invNotif = (Json $r).items | Where-Object { $_.kind -eq "projectInvitation" } | Select-Object -First 1
 Check "nguoi duoc moi nhan thong bao loi moi" ($null -ne $invNotif) "khong tim thay"
 
-# ============ 8. ho so va cau hinh tai khoan ============
+# 8. Hồ sơ và cài đặt
 SwitchTo $memberEmail $passw | Out-Null
 $r = Api "GET" "/api/profile"
 $profile = Json $r
@@ -264,7 +260,7 @@ if ($verify.code) {
   Check "email da xac thuc" ((Json $r).emailVerified -eq $true) "verified=$((Json $r).emailVerified)"
 }
 
-# tai anh dai dien
+# Tải avatar
 $avatarPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 $r = Api "POST" "/api/profile/avatar" @{ fileName="avatar.png"; contentType="image/png"; contentBase64=$avatarPng }
 Check "upload avatar 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
@@ -272,14 +268,13 @@ Check "upload avatar 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($sc
 $r = Api "GET" "/api/profile/avatar/$memberId"
 Check "GET avatar 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# ============ 9. doi vai tro thanh vien ============
-# Chay truoc khi du an bi chuyen sang khong gian moi va bi xoa o cac buoc 10-11.
+# 9. Đổi vai trò thành viên
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "PATCH" "/api/projects/$projectId/members/$memberId/role" @{ role="manager" }
 Check "doi vai trong 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 Check "vai tro da doi" ((Json $r).role -eq "manager") "role=$((Json $r).role)"
 
-# ============ 10. tao khong gian kem du an co san ============
+# 10. Tạo không gian kèm dự án
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "GET" "/api/workspaces/$wsId/available-projects"
 Check "GET available projects 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -294,27 +289,27 @@ $r = Api "GET" "/api/workspaces/$($newWs.id)/projects"
 Check "du an da chuyen sang khong gian moi" ((@(Json $r)).Count -eq 1) "count=$(@(Json $r).Count)"
 $newProjectId = @(Json $r)[0].id
 
-# ============ 10. sua va xoa du an ============
+# 11. Sửa và xoá dự án
 $r = Api "PATCH" "/api/projects/$newProjectId" @{ name="S3 Project da doi ten"; description="Mo ta moi" }
 Check "PATCH project 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 Check "ten du an da doi" ((Json $r).name -eq "S3 Project da doi ten") "name=$((Json $r).name)"
 
-# xoa voi ma xac nhan sai
+# Xoá với mã sai
 $r = Api "DELETE" "/api/projects/$newProjectId" @{ confirmCode="SAI" }
 Check "xoa du an sai ma bi tu choi 400" ($r.StatusCode -eq 400) "status=$($r.StatusCode)"
 
-# chuyen du an sang khong gian khac
+# Chuyển dự án
 $r = Api "POST" "/api/projects/$newProjectId/transfer" @{ workspaceId=$wsId; code="S3T" }
 Check "chuyen du an 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 Check "du an da doi ma" ((Json $r).code -eq "S3T") "code=$((Json $r).code)"
 
-# xoa du an voi ma dung
+# Xoá với mã đúng
 $r = Api "DELETE" "/api/projects/$newProjectId" @{ confirmCode="S3T" }
 Check "xoa du an 204" ($r.StatusCode -eq 204) "status=$($r.StatusCode) $($script:lastError)"
 
 $r = Api "GET" "/api/projects/$newProjectId"
 Check "du an da bi xoa 404" ($r.StatusCode -eq 404) "status=$($r.StatusCode)"
 
-# ============ ket qua ============
+# Kết quả
 Write-Host "KET QUA: $pass pass, $fail fail" -ForegroundColor $(if ($fail -eq 0) { "Green" } else { "Red" })
 if ($fail -gt 0) { exit 1 }

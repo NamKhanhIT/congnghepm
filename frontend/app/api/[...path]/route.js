@@ -1,5 +1,4 @@
-// Proxy mọi request /api/* tới backend ASP.NET Core.
-// Giữ nguyên cookie (phiên HttpOnly) và header CSRF; trả lại Set-Cookie cho trình duyệt.
+// Proxy /api/* tới backend
 const backend = process.env.BACKEND_URL || 'http://localhost:5052';
 
 export const dynamic = 'force-dynamic';
@@ -19,8 +18,11 @@ async function proxy(request, context) {
     ? await request.arrayBuffer()
     : undefined;
 
+  // Giữ query string
+  const search = new URL(request.url).search;
+
   try {
-    const reply = await fetch(`${backend}/api/${path.join('/')}`, {
+    const reply = await fetch(`${backend}/api/${path.join('/')}${search}`, {
       method: request.method,
       headers,
       body,
@@ -30,9 +32,19 @@ async function proxy(request, context) {
     });
 
     const outgoing = new Headers({ 'Cache-Control': 'no-store' });
-    for (const name of ['content-type', 'set-cookie', 'etag', 'x-content-type-options']) {
+    // Chuyển header của tệp
+    const passHeaders = [
+      'content-type', 'etag', 'x-content-type-options', 'content-disposition', 'content-length',
+      'content-security-policy', 'cross-origin-resource-policy',
+    ];
+    for (const name of passHeaders) {
       if (reply.headers.has(name)) outgoing.set(name, reply.headers.get(name));
     }
+    // Chuyển từng Set-Cookie
+    const cookies = typeof reply.headers.getSetCookie === 'function'
+      ? reply.headers.getSetCookie()
+      : [reply.headers.get('set-cookie')].filter(Boolean);
+    for (const cookie of cookies) outgoing.append('set-cookie', cookie);
     return new Response(reply.body, { status: reply.status, headers: outgoing });
   } catch {
     return Response.json(

@@ -8,19 +8,17 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Xử lý webhook push của GitHub: kiểm tra chữ ký, lưu delivery/push/commit và
-/// liên kết commit với task theo mã DA-123 trong commit message.
-/// </summary>
+// Xử lý webhook push của GitHub
 public class GitHubWebhookService
 {
-    // Mã task dạng DA-123, chỉ nhận chữ hoa và số.
+    // Mã task dạng DA-123
     private static readonly Regex TaskCodePattern = new(@"\b([A-Z][A-Z0-9]{1,9})-(\d{1,6})\b", RegexOptions.Compiled);
 
     private readonly AppDbContext _db;
 
     public GitHubWebhookService(AppDbContext db) => _db = db;
 
-    /// So sánh HMAC SHA-256 an toàn trước khi parse hay ghi bất kỳ dữ liệu nào.
+    // Kiểm tra chữ ký HMAC
     public static bool VerifySignature(string secret, byte[] body, string? signatureHeader)
     {
         if (string.IsNullOrWhiteSpace(signatureHeader)) return false;
@@ -35,15 +33,14 @@ public class GitHubWebhookService
             Encoding.ASCII.GetBytes(provided.ToLowerInvariant()));
     }
 
-    /// Trả về mã task tìm thấy trong commit message.
+    // Lấy mã task trong commit message
     public static IReadOnlyList<string> ExtractTaskCodes(string message)
         => TaskCodePattern.Matches(message ?? string.Empty)
             .Select(m => $"{m.Groups[1].Value}-{m.Groups[2].Value}")
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    /// Ghi delivery, push, commit và liên kết task trong một transaction.
-    /// Trả về số commit mới lưu và số liên kết tạo được.
+    // Lưu delivery, push, commit
     public async Task<(int CommitsSaved, int LinksCreated)> ProcessPushAsync(
         GitHubRepository repository,
         string deliveryId,
@@ -58,7 +55,7 @@ public class GitHubWebhookService
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
-        // Ràng buộc duy nhất trên delivery_id chặn xử lý trùng.
+        // Chặn xử lý trùng
         var delivery = new GitHubDelivery
         {
             DeliveryId = deliveryId,
@@ -111,7 +108,7 @@ public class GitHubWebhookService
         return (saved, links);
     }
 
-    /// Đối chiếu mã task trong commit message với task cùng dự án, rồi tạo task_commits.
+    // Liên kết commit với task
     private async Task<int> LinkCommitToTasksAsync(GitHubCommit commit, CancellationToken ct)
     {
         var codes = ExtractTaskCodes(commit.Message);
@@ -145,7 +142,7 @@ public class GitHubWebhookService
     }
 }
 
-/// Cấu trúc payload push tối thiểu cần dùng từ GitHub.
+// Payload push
 public class GitHubPayload
 {
     public string? Ref { get; set; }

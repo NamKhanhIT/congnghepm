@@ -6,19 +6,22 @@ import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { formatDateTime } from '../lib/constants.mjs';
 
-// Chuông thông báo trên thanh trên cùng: hiện số chưa đọc,
-// bấm vào một thông báo sẽ mở thẳng tài nguyên đích (công việc / dự án / lời mời).
+// Chuông thông báo
 const POLL_MS = 30000;
 
 const KIND_ICON = {
   taskAssigned: 'user-check',
   taskStatus: 'swap',
   taskReminder: 'bell-ring',
+  taskDueSoon: 'hourglass',
+  taskOverdue: 'seal-warn',
+  attachmentAdded: 'clip',
   projectInvitation: 'mail',
   invitationAccepted: 'user-check',
   roleChanged: 'badge-check',
   projectTransfer: 'folder',
   comment: 'message',
+  system: 'megaphone',
 };
 
 export default function NotificationBell() {
@@ -35,18 +38,18 @@ export default function NotificationBell() {
       setItems(Array.isArray(data?.items) ? data.items : []);
       setUnread(Number(data?.unreadCount) || 0);
     } catch {
-      // Không hiện thông báo lỗi: chuông là thành phần phụ, lỗi mạng không nên chặn giao diện.
+      // Bỏ qua lỗi
     }
   }, []);
 
-  // Nạp ngay khi mount rồi quét định kỳ để thông báo mới hiện kịp thời.
+  // Tải thông báo định kỳ
   useEffect(() => {
     load();
     const timer = setInterval(load, POLL_MS);
     return () => clearInterval(timer);
   }, [load]);
 
-  // Đóng popover khi bấm ra ngoài hoặc nhấn Esc.
+  // Đóng khi bấm ra ngoài hoặc Esc
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (event) => {
@@ -82,7 +85,7 @@ export default function NotificationBell() {
     }
   };
 
-  // Đường dẫn điều hướng tùy theo loại tài nguyên mà thông báo trỏ tới.
+  // Đường dẫn theo loại thông báo
   const hrefFor = (item) => {
     if (item.targetKind === 'task' && item.targetId && item.projectId) {
       return `/du-an/${item.projectId}?task=${item.targetId}`;
@@ -116,11 +119,11 @@ export default function NotificationBell() {
         className={`tbtn${open ? ' on' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={unread > 0 ? `Thông báo (${unread} chưa đọc)` : 'Thông báo'}
+        aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
         onClick={toggle}
       >
         <Icon name="bell" />
-        {unread > 0 ? <span className="bubble">{unread > 99 ? '99+' : unread}</span> : null}
+        {unread > 0 ? <span className="bell-dot" aria-hidden="true" /> : null}
       </button>
 
       {open ? (
@@ -163,9 +166,11 @@ export default function NotificationBell() {
           </div>
 
           <div className="npop-f">
-            <span className="small muted">Bấm vào thông báo để mở công việc tương ứng.</span>
-            <button type="button" className="btn btn-sm btn-g" onClick={() => { setOpen(false); router.push('/tai-khoan'); }}>
-              Cấu hình thông báo
+            <button type="button" className="btn btn-sm btn-g" onClick={() => { setOpen(false); router.push('/thong-bao'); }}>
+              Xem tất cả <Icon name="arrow-r" size="sm" />
+            </button>
+            <button type="button" className="btn btn-sm btn-g" onClick={() => { setOpen(false); router.push('/tai-khoan?tab=thong-bao'); }}>
+              <Icon name="sliders" size="sm" /> Cấu hình
             </button>
           </div>
         </div>

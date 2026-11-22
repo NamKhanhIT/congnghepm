@@ -19,4 +19,13 @@ function localParts(value) {
 }
 export function formatVnDate(value){const p=localParts(value);return p?`${p.day.slice(8,10)}-${p.day.slice(5,7)}-${p.day.slice(0,4)}`:'';}
 export function formatVnTime(value){return localParts(value)?.time||'';}
+
+export function toVnLocalISO(value){const p=localParts(value);return p?`${p.day}T${p.time}`:'';}
+
+export function fromVnLocalISO(text){
+  const p=localParts(text);
+  if(!p)return null;
+  const millis=Date.parse(`${p.day}T${p.time}:00Z`);
+  return Number.isFinite(millis)?new Date(millis).toISOString():null;
+}
 export function vnWallMillis(value){const p=localParts(value);return p?Date.parse(p.day+'T'+p.time+':00Z'):NaN;}

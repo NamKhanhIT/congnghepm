@@ -1,6 +1,5 @@
 ﻿$ErrorActionPreference = "Stop"
-# Kiểm thử Sprint 2: tổng quan, việc của tôi, lọc task, gỡ thành viên,
-# gỡ người phụ trách / hạn chót và các quy tắc chuyển trạng thái.
+# Kiểm thử Sprint 2
 $base = "http://localhost:5052"
 $pass = 0; $fail = 0
 function Check($name, $cond, $extra) {
@@ -29,7 +28,7 @@ function Api($method, $path, $body, $useCsrf = $true) {
 }
 function Json($r) { try { return ($r.Content | ConvertFrom-Json) } catch { return $null } }
 
-# --- phiên của trưởng dự án ---
+# Phiên trưởng dự án
 $script:session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $email = "s2_$stamp@example.com"
@@ -51,7 +50,7 @@ $r = Api "POST" "/api/workspaces/$wsId/projects" @{ code="S2P"; name="S2 Project
 $projectId = (Json $r).id
 Check "create project 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# --- phiên của thành viên ---
+# Phiên thành viên
 $memberEmail = "s2m_$stamp@example.com"
 $r = Api "POST" "/api/auth/register" @{ email=$memberEmail; fullName="S2 Member"; password=$passw }
 $memberId = (Json $r).id
@@ -62,19 +61,19 @@ $r = Api "POST" "/api/auth/login" @{ email=$memberEmail; password=$passw }
 $script:csrf = (Json $r).csrfToken
 Check "login member 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# Trả về phiên quản lý
+# Về phiên trưởng dự án
 $script:session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $r = Api "POST" "/api/auth/login" @{ email=$email; password=$passw }
 $script:csrf = (Json $r).csrfToken
 
-# Trưởng thêm thành viên vào workspace rồi vào dự án
+# Thêm thành viên vào workspace và dự án
 $r = Api "POST" "/api/workspaces/$wsId/members" @{ email=$memberEmail; role="member" }
 Check "owner adds workspace member 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
 $r = Api "POST" "/api/projects/$projectId/members" @{ userId=$memberId; role="member" }
 Check "owner adds project member 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
-# --- tạo task ---
+# Tạo task
 $taskIds = @()
 for ($i = 1; $i -le 3; $i++) {
   $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S2 Task $i"; description="Mo ta"; priority="medium"; assigneeId=$memberId }
@@ -85,7 +84,7 @@ $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S2 Task quá hạn"; 
 $overdueTaskId = (Json $r).id
 Check "create overdue task 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# --- US-06: lọc và trạng thái rỗng ---
+# Lọc task
 $r = Api "GET" "/api/projects/$projectId/tasks?status=todo"
 Check "filter status=todo -> 4" ((Json $r).total -eq 4) "total=$((Json $r).total)"
 
@@ -101,18 +100,18 @@ Check "filter status=done -> 0 (empty result)" ((Json $r).total -eq 0) "total=$(
 $r = Api "GET" "/api/projects/$projectId/tasks?unassigned=true"
 Check "filter unassigned -> 0" ((Json $r).total -eq 0) "total=$((Json $r).total)"
 
-# --- US-05 / US-06: quyền chuyển trạng thái ---
+# Quyền chuyển trạng thái
 $r = Api "GET" "/api/tasks/$($taskIds[0])"
 $t0 = Json $r
 
-# Thành viên KHÔNG được đổi ưu tiên (403)
+# Thành viên không đổi được ưu tiên
 $script:session = $memberSession
 $r = Api "POST" "/api/auth/login" @{ email=$memberEmail; password=$passw }
 $script:csrf = (Json $r).csrfToken
 $r = Api "PATCH" "/api/tasks/$($taskIds[0])" @{ title="S2 Task 1"; priority="high"; version=$t0.version }
 Check "member changes priority -> 403" ($r.StatusCode -eq 403) "status=$($r.StatusCode)"
 
-# Thành viên được đổi tiêu đề (chỉ trưởng mới đổi được ưu tiên/người phụ trách/hạn)
+# Thành viên đổi được tiêu đề
 $r = Api "PATCH" "/api/tasks/$($taskIds[0])" @{ title="S2 Task 1 edited"; version=$t0.version }
 Check "member edits title -> 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
@@ -122,9 +121,13 @@ $t0 = Json $r
 $r = Api "POST" "/api/tasks/$($taskIds[0])/status" @{ status="doing"; version=$t0.version }
 Check "member todo -> doing 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
-# Thành viên KHÔNG được nghiệm thu (403 FORBIDDEN, không phải 409)
+# Thành viên không nghiệm thu được
 $r = Api "GET" "/api/tasks/$($taskIds[0])"
 $t0 = Json $r
+# Tải minh chứng trước khi review
+$png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+$r = Api "POST" "/api/tasks/$($taskIds[0])/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png }
+Check "member upload evidence 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 $r = Api "POST" "/api/tasks/$($taskIds[0])/status" @{ status="review"; version=$t0.version }
 Check "member doing -> review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
@@ -133,7 +136,7 @@ $t0 = Json $r
 $r = Api "POST" "/api/tasks/$($taskIds[0])/status" @{ status="done"; version=$t0.version }
 Check "member review -> done -> 403" ($r.StatusCode -eq 403) "status=$($r.StatusCode)"
 
-# Trở lại phiên trưởng
+# Về phiên trưởng dự án
 $script:session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $r = Api "POST" "/api/auth/login" @{ email=$email; password=$passw }
 $script:csrf = (Json $r).csrfToken
@@ -143,7 +146,7 @@ $t0 = Json $r
 $r = Api "POST" "/api/tasks/$($taskIds[0])/status" @{ status="done"; version=$t0.version }
 Check "manager review -> done 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
-# --- US-06: gỡ người phụ trách và hạn chót bằng cờ tường minh ---
+# Gỡ người phụ trách và hạn chót
 $r = Api "GET" "/api/tasks/$($taskIds[1])"
 $t1 = Json $r
 $r = Api "PATCH" "/api/tasks/$($taskIds[1])" @{ title=$t1.title; priority="low"; dueAt=(Get-Date).AddDays(5).ToUniversalTime().ToString("o"); assigneeId=$memberId; version=$t1.version }
@@ -159,8 +162,8 @@ $body = Json $r
 Check "assigneeId cleared" ($null -eq $body.assigneeId) "assignee=$($body.assigneeId)"
 Check "dueAt cleared" ($null -eq $body.dueAt) "dueAt=$($body.dueAt)"
 
-# --- US-07: sprint ---
-# Ngày phải gửi dạng chuỗi yyyy-MM-dd vì DateOnly không nhận giá trị có phần giờ.
+# Sprint
+# Ngày dạng yyyy-MM-dd
 $startDate = (Get-Date).Date.ToString("yyyy-MM-dd")
 $endDate = (Get-Date).Date.AddDays(6).ToString("yyyy-MM-dd")
 $r = Api "POST" "/api/projects/$projectId/sprints" @{ name="Sprint 2 Week 1"; goal="Hoan thanh cac task"; startDate=$startDate; endDate=$endDate }
@@ -180,7 +183,7 @@ Check "sprint summary open=1" ($summ.openTasks -eq 1) "open=$($summ.openTasks)"
 $r = Api "POST" "/api/sprints/$sprintId/start"
 Check "start sprint 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 
-# Task chưa hoàn thành giữ nguyên khi kết thúc sprint
+# Việc chưa xong giữ nguyên khi kết thúc sprint
 $r = Api "GET" "/api/tasks/$($taskIds[1])"
 $t1 = Json $r
 $r = Api "POST" "/api/sprints/$sprintId/complete"
@@ -196,7 +199,7 @@ $sprints = @(Json $r)
 Check "sprint history retained" ($sprints.Count -ge 1) "count=$($sprints.Count)"
 Check "sprint marked completed" (($sprints | Where-Object { $_.id -eq $sprintId }).status -eq "completed") "status"
 
-# --- Tổng quan và việc của tôi ---
+# Tổng quan và việc của tôi
 $r = Api "GET" "/api/overview"
 $ov = Json $r
 Check "overview 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -213,7 +216,7 @@ $plist = Json $r
 Check "GET /api/projects 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 Check "GET /api/projects returns summary" ($plist[0].totalTasks -ge 0) "shape"
 
-# Việc của tôi (đang quản lý: task giao cho mình)
+# Việc của tôi (trưởng dự án)
 $r = Api "GET" "/api/my/tasks"
 $mine = Json $r
 Check "my tasks 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
@@ -233,7 +236,7 @@ $r = Api "GET" "/api/overview"
 $ov2 = Json $r
 Check "member overview projectCount=1" ($ov2.projectCount -eq 1) "projectCount=$($ov2.projectCount)"
 
-# --- US-03: gỡ thành viên khỏi dự án ---
+# Gỡ thành viên khỏi dự án
 $script:session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $r = Api "POST" "/api/auth/login" @{ email=$email; password=$passw }
 $script:csrf = (Json $r).csrfToken

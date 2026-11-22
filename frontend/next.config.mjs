@@ -1,3 +1,6 @@
-// API được proxy bằng route handler tại app/api/[...path]/route.js
-// nên không cần rewrite mặc định của Next.js.
-export default {};
+// API đi qua route handler
+export default {
+  experimental: {
+    agentUpgrade: "security",
+  },
+};

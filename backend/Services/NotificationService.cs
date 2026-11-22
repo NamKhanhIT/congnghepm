@@ -4,15 +4,14 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Tạo và phát thông báo trong ứng dụng.
-/// Mọi thông báo đều có đích cụ thể để bấm vào mở thẳng công việc hoặc dự án.
+// Tạo thông báo
 public class NotificationService
 {
     private readonly AppDbContext _db;
 
     public NotificationService(AppDbContext db) => _db = db;
 
-    /// Ghi một thông báo cho một người nhận. Không gửi cho chính người gây ra sự kiện.
+    // Tạo một thông báo
     public async Task<Notification?> CreateAsync(
         Guid userId,
         string kind,
@@ -26,7 +25,7 @@ public class NotificationService
     {
         if (userId == actorId) return null;
 
-        // Người dùng tắt thông báo trong ứng dụng thì không tạo bản ghi.
+        // Bỏ qua người tắt thông báo
         var settings = await _db.UserSettings
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.UserId == userId, ct);
@@ -47,7 +46,7 @@ public class NotificationService
         return notification;
     }
 
-    /// Ghi nhiều thông báo cùng lúc (một sự kiện ảnh hưởng nhiều người).
+    // Tạo nhiều thông báo
     public async Task<int> CreateManyAsync(
         IEnumerable<Guid> userIds,
         string kind,

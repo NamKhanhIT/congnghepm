@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng nhập</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#5C6878}a:hover{color:#18202B}
+@keyframes qlda-move{0%,12%{transform:translate(0,0);opacity:0}6%{opacity:1}16%{opacity:1}30%,48%{transform:translate(calc(100% + 12px),0);opacity:1}62%,86%{transform:translate(calc(200% + 24px),100px);opacity:1}96%,100%{transform:translate(calc(200% + 24px),100px);opacity:0}}
+@keyframes qlda-bar{0%,58%{width:52%}70%,90%{width:70%}100%{width:52%}}
+@keyframes qlda-tick{0%,64%{transform:scale(0)}70%{transform:scale(1.15)}74%,88%{transform:scale(1)}96%,100%{transform:scale(0)}}
+@keyframes qlda-in{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.qlda-mover{animation:qlda-move 7s cubic-bezier(.32,.72,0,1) infinite}
+.qlda-bar{animation:qlda-bar 7s cubic-bezier(.32,.72,0,1) infinite}
+.qlda-tick{animation:qlda-tick 7s cubic-bezier(.32,.72,0,1) infinite}
+.qlda-in{animation:qlda-in .7s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion: reduce){.qlda-mover,.qlda-bar,.qlda-tick,.qlda-in{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; box-sizing: border-box; background: #F4F6F8; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px; line-height: 1.55">
+
+<section style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; padding: 16px 24px 14px; box-sizing: border-box">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<a href="#" style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; color: #18202B; text-decoration: none">
+<svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#C93C12"></rect><rect x="7" y="15" width="4.5" height="10" rx="1.5" fill="#FFFFFF" opacity=".55"></rect><rect x="13.75" y="11" width="4.5" height="14" rx="1.5" fill="#FFFFFF" opacity=".78"></rect><rect x="20.5" y="7" width="4.5" height="18" rx="1.5" fill="#FFFFFF"></rect></svg>
+<span>HỆ THỐNG QUẢN LÝ DỰ ÁN</span>
+</a>
+<a href="#" style="font-size: 13.5px; color: #5C6878">Cần trợ giúp?</a>
+</header>
+
+<div style="width: 100%; max-width: 400px; margin: auto; padding: 40px 0; display: flex; flex-direction: column">
+<div role="tablist" aria-label="Chọn thao tác" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 10px; background: #EEF1F5; border: 1px solid #DEE3EA; margin-bottom: 28px">
+<button type="button" role="tab" aria-selected="true" style="border: 0; min-height: 34px; border-radius: 7px; background: #FFFFFF; color: #18202B; font: 600 13.5px 'Literata', Georgia, serif; box-shadow: 0 0 0 1px #DEE3EA, 0 1px 2px rgba(24,32,43,.08)">Đăng nhập</button>
+<button type="button" role="tab" aria-selected="false" style="border: 0; min-height: 34px; border-radius: 7px; background: transparent; color: #5C6878; font: 500 13.5px 'Literata', Georgia, serif">Tạo tài khoản</button>
+</div>
+
+<h1 style="margin: 0; font-family: 'Literata', Georgia, serif; font-weight: 600; font-size: 34px; line-height: 1.2; letter-spacing: -0.015em; text-align: center; height: 56px">Chào mừng trở lại</h1>
+
+
+<form style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 7px">
+<label for="lg-email" style="font-size: 13.5px; font-weight: 600; color: #3C4757">Email</label>
+<input id="lg-email" type="email" autocomplete="username" placeholder="ten.ban@truong.edu.vn" style="height: 44px; border: 1px solid #7D8796; border-radius: 10px; background: #FFFFFF; padding: 0 13px; font: 14.5px 'Literata', Georgia, serif; color: #18202B; box-sizing: border-box">
+</div>
+<div style="display: flex; flex-direction: column; gap: 7px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<label for="lg-pass" style="font-size: 13.5px; font-weight: 600; color: #3C4757">Mật khẩu</label>
+<a href="#" style="font-size: 13px; color: #5C6878">Quên mật khẩu?</a>
+</div>
+<div style="position: relative">
+<input id="lg-pass" type="password" autocomplete="current-password" placeholder="Mật khẩu của bạn" style="width: 100%; height: 44px; border: 1px solid #7D8796; border-radius: 10px; background: #FFFFFF; padding: 0 44px 0 13px; font: 14.5px 'Literata', Georgia, serif; color: #18202B; box-sizing: border-box">
+<button type="button" aria-label="Hiện mật khẩu" style="position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; border: 0; border-radius: 7px; background: transparent; color: #5C6878; display: inline-flex; align-items: center; justify-content: center"><dc-import name="Icon" glyph="eye" size="16" hint-size="16px,16px"></dc-import></button>
+</div>
+</div>
+<button type="submit" style="height: 44px; margin-top: 6px; border: 1px solid #C93C12; border-radius: 10px; background: #C93C12; color: #FFFFFF; font: 600 14.5px 'Literata', Georgia, serif">Đăng nhập</button>
+</form>
+<p style="margin: 20px 0 0; text-align: center; font-size: 13.5px; color: #5C6878">Chưa có tài khoản? <a href="#">Tạo tài khoản</a></p>
+</div>
+
+<footer style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #5C6878">
+<span>© 2026 Nhóm 8 · Đồ án Công nghệ phần mềm</span>
+
+</footer>
+</section>
+
+<aside style="flex: 1 1 560px; min-width: 0; display: flex">
+<div style="flex: 1; position: relative; overflow: hidden; border-radius: 24px; border: 1px solid #DEE3EA; background-color: #EEF2F6; background-image: radial-gradient(circle at 1px 1px, rgba(92,104,120,.18) 1px, transparent 1.4px); background-size: 18px 18px; padding: 28px 44px 32px; display: flex; flex-direction: column; justify-content: center">
+<div style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEE3EA; font-size: 12.5px; color: #3C4757; margin-bottom: 28px">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: #1F7A4D; box-shadow: 0 0 0 3px #E3F3EA"></span>Sprint 7 đang chạy, còn 4 ngày, 18/26 việc xong
+</div>
+
+<div class="qlda-in" style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 14px; box-shadow: 0 18px 40px -24px rgba(24,32,43,.35); width: 100%; max-width: 560px; padding: 14px 16px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+<span style="font-size: 12px; font-weight: 600; color: #5C6878">Bảng công việc · Sprint 7</span>
+<span style="display: inline-flex; align-items: center; gap: 10px; font-size: 11.5px; color: #5C6878">
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #A9B3C1"></span>Chưa làm</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2457C5"></span>Đang làm</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1F7A4D"></span>Hoàn thành</span>
+</span>
+</div>
+<div style="height: 6px; border-radius: 3px; background: #E3E8EE; overflow: hidden"><div class="qlda-bar" style="height: 100%; width: 52%; background: #C93C12; border-radius: 3px"></div></div>
+<div style="position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{cols}}" as="col" hint-placeholder-count="3">
+<div style="background: #EEF1F5; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 236px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #3C4757; padding: 2px 2px 4px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{col.dot}}"></span>{{col.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-weight: 500; color: #5C6878">{{col.count}}</span></div>
+<sc-for list="{{col.cards}}" as="card" hint-placeholder-count="2">
+<div style="background: #FFFFFF; border: 1px solid #DEE3EA; border-left: 3px solid {{col.dot}}; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #5C6878">{{card.code}}</span>
+<span style="font-size: 12.5px; font-weight: 500; line-height: 1.35">{{card.title}}</span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+<div class="qlda-mover" aria-hidden="true" style="position: absolute; left: 8px; top: 38px; width: calc((100% - 24px) / 3 - 16px); background: #FFFFFF; border: 1px solid #DEE3EA; border-left: 3px solid #C93C12; border-radius: 6px; padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 10px 24px -12px rgba(24,32,43,.4)">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #5C6878">DA-42</span>
+<span style="font-size: 12.5px; font-weight: 500; line-height: 1.35">API phiên đăng nhập</span>
+<span class="qlda-tick" style="position: absolute; right: -8px; top: -8px; width: 20px; height: 20px; border-radius: 50%; background: #1F7A4D; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+</div>
+</div>
+</div>
+
+<div class="qlda-in" style="animation-delay: .15s; align-self: flex-end; width: 100%; max-width: 400px; margin-top: -48px; position: relative; background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 12px; box-shadow: 0 18px 40px -22px rgba(24,32,43,.38); padding: 12px 14px; box-sizing: border-box">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 8px"><b>DA-42 · API phiên đăng nhập</b><span style="font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #E3F3EA; color: #1F7A4D">Hoàn thành</span></div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px">
+<sc-for list="{{timeline}}" as="ev" hint-placeholder-count="4">
+<li style="display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #3C4757">
+<span style="width: 7px; height: 7px; border-radius: 50%; flex: none; background: {{ev.dot}}"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #5C6878">{{ev.time}}</span>
+<span>{{ev.text}}</span>
+</li>
+</sc-for>
+</ol>
+</div>
+
+<figure style="margin: 36px 0 0; max-width: 500px">
+
+
+</figure>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+cols: [
+{ label: 'Chưa làm', dot: '#A9B3C1', count: 6, cards: [{ code: 'DA-45', title: 'Xuất báo cáo sprint CSV' }, { code: 'DA-47', title: 'Nhắc việc theo hạn chót' }] },
+{ label: 'Đang làm', dot: '#2457C5', count: 4, cards: [{ code: 'DA-43', title: 'Trang tổng quan theo vai trò' }, { code: 'DA-44', title: 'Biểu đồ Burndown' }] },
+{ label: 'Hoàn thành', dot: '#1F7A4D', count: 18, cards: [{ code: 'DA-40', title: 'Ma trận phân quyền' }, { code: 'DA-41', title: 'Đính kèm minh chứng' }] }
+],
+timeline: [
+{ dot: '#2457C5', time: '10:02', text: 'Mao chuyển sang Đang làm' },
+{ dot: '#D49A2A', time: '14:37', text: 'Commit a3f9c1e “DA-42 thêm CSRF”' },
+{ dot: '#D49A2A', time: '15:10', text: 'Gửi Chờ duyệt kèm 2 minh chứng' },
+{ dot: '#1F7A4D', time: '16:05', text: 'Trưởng dự án nghiệm thu' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

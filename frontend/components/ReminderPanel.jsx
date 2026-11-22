@@ -1,12 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
+import { DateTimeField } from '../lib/date-fields.mjs';
+import { toVnLocalISO, fromVnLocalISO } from '../lib/vn-datetime.mjs';
 
-// Nhắc việc liên tục cho một công việc của chính người đang đăng nhập.
-// Mỗi người tự đặt nhắc cho mình, không áp đặt lên người khác.
+// Nhắc việc của công việc
 const INTERVALS = [
+  { value: 15, label: '15 phút' },
   { value: 30, label: '30 phút' },
   { value: 60, label: '1 giờ' },
   { value: 120, label: '2 giờ' },
@@ -14,6 +17,15 @@ const INTERVALS = [
   { value: 480, label: '8 giờ' },
   { value: 1440, label: '1 ngày' },
 ];
+
+const vnTime = (value) =>
+  value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }) : '';
+
+function beforeLabel(minutes) {
+  if (minutes % 1440 === 0) return `${minutes / 1440} ngày`;
+  if (minutes % 60 === 0) return `${minutes / 60} giờ`;
+  return `${minutes} phút`;
+}
 
 export default function ReminderPanel({ taskId, disabled }) {
   const [rule, setRule] = useState(null);
@@ -58,19 +70,22 @@ export default function ReminderPanel({ taskId, disabled }) {
   };
 
   if (loading) return <div className="skel" style={{ height: 40 }} />;
-  if (!rule) return null;
+  if (!rule) return error ? <div className="err" role="alert"><Icon name="alert" size="sm" /> {error}</div> : null;
+
+  const noDue = !rule.dueAt;
+  const overdue = rule.dueAt && new Date(rule.dueAt) < new Date();
 
   return (
     <div className="col g12">
       <div className="row-b wrap g8">
         <div className="lbl">
-          <Icon name="bell-ring" size="sm" /> Nhắc việc liên tục
+          <Icon name="bell-ring" size="sm" /> Nhắc việc theo chu kỳ
         </div>
         <label className="switch">
           <input
             type="checkbox"
             checked={rule.enabled}
-            disabled={disabled || busy}
+            disabled={disabled || busy || (noDue && !rule.enabled)}
             onChange={(event) => save({ ...rule, enabled: event.target.checked })}
           />
           <span className="switch-t" aria-hidden="true" />
@@ -96,26 +111,39 @@ export default function ReminderPanel({ taskId, disabled }) {
           </div>
           <div className="field">
             <label className="lbl" htmlFor="rm-start">Bắt đầu nhắc từ</label>
-            <input
+            <DateTimeField
               id="rm-start"
-              className="input"
-              type="datetime-local"
-              value={rule.startAt ? new Date(rule.startAt).toISOString().slice(0, 16) : ''}
+              value={toVnLocalISO(rule.startAt)}
               disabled={busy}
               onChange={(event) => save({
                 ...rule,
-                startAt: event.target.value ? new Date(event.target.value).toISOString() : null,
+                startAt: event.target.value ? fromVnLocalISO(event.target.value) : null,
               })}
             />
+            <div className="hint">Để trống = theo cài đặt tài khoản. Giờ Việt Nam.</div>
           </div>
         </div>
       ) : (
-        <p className="hint">Bật để nhận thông báo nhắc lại công việc này theo chu kỳ đã chọn.</p>
+        <p className="hint">
+          {noDue
+            ? 'Công việc chưa có hạn chót nên chưa thể nhắc (cần người có quyền đặt hạn chót trước).'
+            : 'Bật để nhận thông báo nhắc lại công việc này theo chu kỳ đã chọn cho đến hạn chót.'}
+        </p>
       )}
 
-      {rule.dueAt ? (
-        <p className="hint">Hạn chót: {new Date(rule.dueAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
-      ) : null}
+      <div className="rm-meta">
+        {rule.dueAt ? <span>Hạn chót: <b>{vnTime(rule.dueAt)}</b>{overdue ? ' (đã quá hạn)' : ''}</span> : null}
+        {rule.enabled && rule.nextAt ? <span>Lần nhắc tới: <b>{vnTime(rule.nextAt)}</b></span> : null}
+        {rule.lastSentAt ? <span>Đã nhắc gần nhất: <b>{vnTime(rule.lastSentAt)}</b></span> : null}
+      </div>
+
+      <p className="hint">
+        <Icon name="info" size="sm" />{' '}
+        Tự động: {rule.autoDueSoon ? `nhắc gần hạn trước ${beforeLabel(rule.dueSoonMinutes)}` : 'tắt nhắc gần hạn'}
+        {' · '}
+        {rule.autoOverdue ? 'nhắc quá hạn mỗi ngày (tối đa 3 ngày)' : 'tắt nhắc quá hạn'}.{' '}
+        <Link href="/tai-khoan?tab=thong-bao">Đổi trong cài đặt tài khoản</Link>
+      </p>
     </div>
   );
 }

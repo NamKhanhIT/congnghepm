@@ -3,8 +3,7 @@ using QuanLyDuAn.Api.DTOs;
 
 namespace QuanLyDuAn.Api.Services;
 
-/// Lỗi nghiệp vụ có mã và thông điệp rõ ràng, trả về cho client dưới dạng JSON.
-/// </summary>
+// Lỗi nghiệp vụ
 public class ApiException : Exception
 {
     public int StatusCode { get; }

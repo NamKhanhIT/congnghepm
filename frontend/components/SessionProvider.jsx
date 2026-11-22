@@ -36,7 +36,7 @@ export function SessionProvider({ children }) {
     try {
       await api.post('/auth/logout');
     } catch {
-      // Phiên đã hết hạn ở phía server vẫn cần đưa người dùng về màn đăng nhập.
+      // Phiên hết hạn thì về đăng nhập
     }
     setUser(null);
   }, []);

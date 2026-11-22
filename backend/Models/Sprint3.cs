@@ -1,6 +1,6 @@
 namespace QuanLyDuAn.Api.Models;
 
-/// Hồ sơ và cấu hình cá nhân của một tài khoản.
+// Cài đặt tài khoản
 public class UserSettings
 {
     public Guid UserId { get; set; }
@@ -12,11 +12,14 @@ public class UserSettings
     public int ReminderStartBeforeMinutes { get; set; } = 240;
     public TimeOnly? QuietHoursStart { get; set; }
     public TimeOnly? QuietHoursEnd { get; set; }
+    // Nhắc gần hạn / quá hạn
+    public bool NotifyDueSoon { get; set; } = true;
+    public int DueSoonMinutes { get; set; } = 1440;
+    public bool NotifyOverdue { get; set; } = true;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Ghi đè một quyền cụ thể cho một thành viên trong một dự án.
-/// Không có bản ghi thì quyền được suy ra từ vai trò (manager/member).
+// Ghi đè quyền thành viên
 public class ProjectPermission
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -31,7 +34,7 @@ public class ProjectPermission
     public DateTimeOffset GrantedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Thông báo trong ứng dụng. Bấm vào sẽ mở thẳng tài nguyên đích.
+// Thông báo
 public class Notification
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -51,7 +54,7 @@ public class Notification
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Nhắc việc liên tục cho một người dùng trên một công việc.
+// Nhắc việc theo chu kỳ
 public class TaskReminder
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -67,7 +70,7 @@ public class TaskReminder
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-/// Lời mời tham gia dự án, gửi qua module thông báo.
+// Lời mời dự án
 public class ProjectInvitation
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -85,7 +88,7 @@ public class ProjectInvitation
     public Guid? RespondedBy { get; set; }
 }
 
-/// Minh chứng kèm theo khi báo hoàn thành công việc (ảnh hoặc tệp).
+// Minh chứng
 public class TaskAttachment
 {
     public Guid Id { get; set; } = Guid.NewGuid();

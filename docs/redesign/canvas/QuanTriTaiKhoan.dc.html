@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản trị — Tài khoản</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2457C5}a:hover{color:#173A80}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; display: flex; flex-direction: column; background: #F4F6F8; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px; line-height: 1.55; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 16px; min-height: 36px; background: #E8EFFC; color: #173A80; font-size: 12.5px; border-bottom: 1px solid #BDD0F2">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #FFFFFF; color: #2457C5; box-shadow: inset 0 0 0 1px #BDD0F2"><dc-import name="Icon" glyph="shield" size="14" hint-size="14px,14px"></dc-import> Chế độ quản trị hệ thống</span>
+<span style="color: #3D5B9A">Tự thoát sau 27 phút nếu không gia hạn</span>
+<a href="TongQuan.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid #BDD0F2; border-radius: 6px; background: #FFFFFF; color: #173A80; text-decoration: none"><dc-import name="Icon" glyph="arrowl" size="14" hint-size="14px,14px"></dc-import> Về ứng dụng</a>
+</div>
+<div style="flex: 1; display: flex; flex-wrap: wrap">
+<div style="flex: 0 0 244px; display: flex"><dc-import name="AdminSidebar" active="users" hint-size="244px,900px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 20px 28px 48px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-family: 'Literata', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.2">Tài khoản</h1>
+<p style="margin: 6px 0 0; color: #5C6878; max-width: 70ch">Cấp, khoá, đặt lại mật khẩu và quản lý phiên đăng nhập. Ưu tiên Khoá thay vì Xoá để giữ lịch sử.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 14px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="csv" size="16" hint-size="16px,16px"></dc-import> Nhập từ CSV</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 14px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="download" size="16" hint-size="16px,16px"></dc-import> Xuất CSV</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid #C93C12; border-radius: 6px; background: #C93C12; font: 600 14px 'Literata', Georgia, serif; color: #FFFFFF"><dc-import name="Icon" glyph="userplus" size="16" hint-size="16px,16px"></dc-import> Cấp tài khoản</button>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #EBEEF2">
+<div style="display: inline-flex; flex-wrap: wrap; padding: 2px; border-radius: 6px; background: #EEF1F5">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="7">
+<button type="button" onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="min-height: 28px; padding: 0 10px; border: 0; border-radius: 4px; font: 600 12.5px 'Literata', Georgia, serif; background: {{t.bg}}; color: {{t.ink}}; box-shadow: {{t.ring}}">{{t.label}} <span style="font-weight: 500; color: #5C6878">{{t.count}}</span></button>
+</sc-for>
+</div>
+<label style="flex: 1 1 220px; max-width: 320px; position: relative; display: flex; align-items: center; margin-left: auto">
+<span style="position: absolute; left: 10px; color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="search" size="14" hint-size="14px,14px"></dc-import></span>
+<input aria-label="Tìm tài khoản" placeholder="Tìm theo tên, email, số điện thoại" style="width: 100%; height: 32px; border: 1px solid #7D8796; border-radius: 6px; padding: 0 10px 0 32px; font: 13.5px 'Literata', Georgia, serif; box-sizing: border-box">
+</label>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 13.5px">
+<thead><tr style="background: #F9FAFB; color: #5C6878; font-size: 12px; text-align: left"><th style="padding: 8px 12px; font-weight: 600">Người dùng</th><th style="padding: 8px 12px; font-weight: 600">Trạng thái</th><th style="padding: 8px 12px; font-weight: 600">Vai trò hệ thống</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Không gian</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Dự án</th><th style="padding: 8px 12px; font-weight: 600">Email</th><th style="padding: 8px 12px; font-weight: 600">Đăng nhập gần nhất</th></tr></thead>
+<tbody>
+<sc-for list="{{users}}" as="u" hint-placeholder-count="5">
+<tr onClick="{{u.pick}}" style="border-top: 1px solid #EBEEF2; cursor: pointer; background: {{u.rowBg}}">
+<td style="padding: 8px 12px"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 28px; height: 28px; border-radius: 50%; background: {{u.av}}; color: #FFFFFF; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">{{u.ini}}</span><span><span style="display: block; font-weight: 600">{{u.name}}</span><span style="display: block; font-size: 12.5px; color: #5C6878">{{u.email}}</span></span></span></td>
+<td style="padding: 8px 12px"><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: {{u.stBg}}; color: {{u.stInk}}">{{u.state}}</span></td>
+<td style="padding: 8px 12px; font-size: 13px; color: {{u.roleInk}}; font-weight: {{u.roleWeight}}">{{u.role}}</td>
+<td style="padding: 8px 12px; text-align: right">{{u.ws}}</td>
+<td style="padding: 8px 12px; text-align: right">{{u.pj}}</td>
+<td style="padding: 8px 12px; font-size: 13px; color: {{u.verInk}}">{{u.verified}}</td>
+<td style="padding: 8px 12px; font-size: 13px">{{u.last}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0; background: rgba(24,32,43,.28)"></div>
+<aside role="dialog" aria-label="Chi tiết tài khoản" style="position: absolute; top: 0; right: 0; bottom: 0; width: 560px; max-width: 100%; background: #FFFFFF; box-shadow: 0 10px 28px rgba(24,32,43,.16), 0 0 0 1px #DEE3EA; display: flex; flex-direction: column">
+<header style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #EBEEF2">
+<div style="flex: 1"><div style="font-family: 'Literata', Georgia, serif; font-size: 22px; font-weight: 600; line-height: 1.3">{{sel.name}}</div><div style="font-size: 13px; color: #5C6878">{{sel.email}}</div></div>
+<button type="button" onClick="{{close}}" aria-label="Đóng" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #3C4757; display: inline-flex; align-items: center; justify-content: center"><dc-import name="Icon" glyph="x" size="16" hint-size="16px,16px"></dc-import></button>
+</header>
+<div style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: {{sel.stBg}}; color: {{sel.stInk}}">{{sel.state}}</span>
+<span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #EEF1F5; color: #3C4757">{{sel.role}}</span>
+<span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #FBF0D9; color: #8A5300">Email chưa xác thực</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #EBBDB6; border-radius: 6px; background: #FFFFFF; font: 600 13px 'Literata', Georgia, serif; color: #A8322A"><dc-import name="Icon" glyph="lock" size="14" hint-size="14px,14px"></dc-import> Khoá tài khoản</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 13px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="lockkey" size="14" hint-size="14px,14px"></dc-import> Đặt lại mật khẩu</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 13px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="signout" size="14" hint-size="14px,14px"></dc-import> Đăng xuất mọi thiết bị</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 13px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="mail" size="14" hint-size="14px,14px"></dc-import> Đánh dấu đã xác thực email</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 13px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="shield" size="14" hint-size="14px,14px"></dc-import> Cấp quyền quản trị</button>
+</div>
+<div style="border: 1px dashed #C3CBD6; border-radius: 6px; padding: 12px; background: #F9FAFB; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #5C6878">Mật khẩu tạm — chỉ hiện một lần, hãy gửi cho người dùng qua kênh riêng.</div>
+<div style="display: flex; align-items: center; gap: 10px"><code style="flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 18px; letter-spacing: .04em; padding: 6px 10px; border: 1px solid #DEE3EA; border-radius: 6px; background: #FFFFFF">Kp7w-mRt3Xq9</code><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 13px 'Literata', Georgia, serif">Sao chép</button></div>
+<div style="font-size: 13px; color: #5C6878">Người dùng phải đặt mật khẩu mới ở lần đăng nhập đầu tiên.</div>
+</div>
+<nav style="display: flex; gap: 2px; border-bottom: 1px solid #DEE3EA">
+<span style="padding: 8px 12px; font-weight: 600; border-bottom: 2px solid #C93C12; margin-bottom: -1px">Thông tin</span><span style="padding: 8px 12px; color: #5C6878">Không gian và dự án (2)</span><span style="padding: 8px 12px; color: #5C6878">Phiên (2)</span><span style="padding: 8px 12px; color: #5C6878">Lịch sử đăng nhập</span><span style="padding: 8px 12px; color: #5C6878">Nhật ký</span>
+</nav>
+<dl style="display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13.5px">
+<dt style="color: #5C6878">Email</dt><dd style="margin: 0">{{sel.email}}</dd>
+<dt style="color: #5C6878">Điện thoại</dt><dd style="margin: 0">0901 234 567</dd>
+<dt style="color: #5C6878">Ngày tạo</dt><dd style="margin: 0">21/11/2026 09:12</dd>
+<dt style="color: #5C6878">Đăng nhập cuối</dt><dd style="margin: 0">{{sel.last}}</dd>
+<dt style="color: #5C6878">Dữ liệu</dt><dd style="margin: 0">0 việc đã tạo, 2 việc đang giữ, 0 tệp</dd>
+</dl>
+</div>
+</aside>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { tab: '', selected: 'huong' }; }
+renderVals() {
+var self = this;
+var S = {
+active: { state: 'Hoạt động', stBg: '#E3F3EA', stInk: '#1F7A4D' },
+temp: { state: 'Khoá tạm', stBg: '#FBF0D9', stInk: '#8A5300' },
+locked: { state: 'Đã khoá', stBg: '#F8E3DF', stInk: '#A8322A' }
+};
+var raw = [
+{ id: 'khanh', ini: 'NK', av: '#2E7D5B', name: 'Nguyễn Nam Khánh', email: 'namkhanh@cnpm.vn', st: 'active', admin: true, ws: 2, pj: 3, ok: true, last: 'vừa xong' },
+{ id: 'mao', ini: 'SM', av: '#2457C5', name: 'Nguyễn Sỹ Mao', email: 'symao@cnpm.vn', st: 'active', ws: 1, pj: 2, ok: true, last: '12 phút trước' },
+{ id: 'quyen', ini: 'HQ', av: '#5B4B8A', name: 'Nguyễn Hữu Quyền', email: 'huuquyen@cnpm.vn', st: 'temp', ws: 1, pj: 1, ok: false, last: '3 ngày trước' },
+{ id: 'huong', ini: 'TH', av: '#9A3B5C', name: 'Trần Thị Hường', email: 'huong@cnpm.vn', st: 'active', ws: 1, pj: 1, ok: false, last: 'Chưa đăng nhập' },
+{ id: 'bao', ini: 'QB', av: '#5C6878', name: 'Phạm Quốc Bảo', email: 'bao.pq@cnpm.vn', st: 'locked', ws: 0, pj: 0, ok: true, last: '4 tháng trước' }
+];
+var tab = this.state.tab;
+var keep = raw.filter(function (u) {
+if (tab === 'active') return u.st === 'active';
+if (tab === 'locked') return u.st === 'locked';
+if (tab === 'temp') return u.st === 'temp';
+if (tab === 'unverified') return !u.ok;
+if (tab === 'admins') return Boolean(u.admin);
+return true;
+});
+var users = keep.map(function (u) {
+return Object.assign({}, u, S[u.st], {
+role: u.admin ? 'Quản trị viên' : 'Người dùng', roleInk: u.admin ? '#173A80' : '#5C6878', roleWeight: u.admin ? 600 : 400,
+verified: u.ok ? 'Đã xác thực' : 'Chưa xác thực', verInk: u.ok ? '#1F7A4D' : '#5C6878',
+rowBg: u.id === self.state.selected ? '#FDF1EC' : '#FFFFFF',
+pick: function () { self.setState({ selected: u.id }); }
+});
+});
+var T = [{ v: '', l: 'Tất cả', c: 5 }, { v: 'active', l: 'Hoạt động', c: 4 }, { v: 'locked', l: 'Đã khoá', c: 1 }, { v: 'temp', l: 'Khoá tạm', c: 1 }, { v: 'unverified', l: 'Chưa xác thực', c: 2 }, { v: 'admins', l: 'Quản trị viên', c: 1 }];
+var sel = users.find(function (u) { return u.id === self.state.selected; }) || null;
+return {
+users: users,
+open: Boolean(sel),
+sel: sel || Object.assign({}, raw[3], S.active, { role: 'Người dùng' }),
+close: function () { self.setState({ selected: null }); },
+tabs: T.map(function (t) {
+var on = t.v === tab;
+return { label: t.l, count: t.c, on: on, bg: on ? '#FFFFFF' : 'transparent', ink: on ? '#18202B' : '#3C4757', ring: on ? '0 0 0 1px #DEE3EA' : 'none', pick: function () { self.setState({ tab: t.v }); } };
+})
+};
+}
+}
+</script>
+</body>
+</html>

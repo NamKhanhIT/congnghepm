@@ -7,8 +7,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-/// Màn "Tổng quan": gom số liệu công việc của mọi dự án người dùng là thành viên.
-/// Chỉ đọc dữ liệu đã được phân quyền — không có đường tắt bỏ qua kiểm tra thành viên.
+// Tổng quan dự án
 [ApiController]
 [Route("api")]
 public class OverviewController : ControllerBase
@@ -31,7 +30,6 @@ public class OverviewController : ControllerBase
         var workspaceCount = await _db.WorkspaceMembers.AsNoTracking()
             .CountAsync(m => m.UserId == userId, ct);
 
-        // Thống kê theo trạng thái trên toàn bộ task của các dự án được phép.
         var statusCounts = await _db.Tasks.AsNoTracking()
             .Where(t => projectIds.Contains(t.ProjectId))
             .GroupBy(t => t.Status)
@@ -52,7 +50,6 @@ public class OverviewController : ControllerBase
         var myOverdueTasks = await _db.Tasks.AsNoTracking()
             .CountAsync(t => projectIds.Contains(t.ProjectId) && t.AssigneeId == userId && t.Status != "done" && t.DueAt != null && t.DueAt < now, ct);
 
-        // Danh sách dự án kèm số liệu — dùng lại cùng một truy vấn với GET /api/projects.
         var projects = await (
             from pm in _db.ProjectMembers.AsNoTracking()
             join p in _db.Projects.AsNoTracking() on pm.ProjectId equals p.Id
@@ -79,7 +76,6 @@ public class OverviewController : ControllerBase
             x.Id, x.WorkspaceId, x.WorkspaceName, x.Code, x.Name, x.Description, x.Role,
             x.TotalTasks, x.DoneTasks, x.OverdueTasks, x.MyTasks)).ToList();
 
-        // Sprint đang chạy — mỗi dự án chỉ có tối đa một sprint active (ux_sprints_one_active).
         var activeSprints = await (
             from s in _db.Sprints.AsNoTracking()
             join p in _db.Projects.AsNoTracking() on s.ProjectId equals p.Id

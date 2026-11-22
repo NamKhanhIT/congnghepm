@@ -5,7 +5,7 @@ function Check($name, $cond, $extra) {
   if ($cond) { $script:pass++; Write-Host "PASS  $name" -ForegroundColor Green }
   else { $script:fail++; Write-Host "FAIL  $name :: $extra" -ForegroundColor Red }
 }
-# --- shared session ---
+# Phiên dùng chung
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $csrf = $null
 function Api($method, $path, $body, $useCsrf = $true) {
@@ -13,7 +13,7 @@ function Api($method, $path, $body, $useCsrf = $true) {
   if ($useCsrf -and $script:csrf) { $h["X-CSRF-Token"] = $script:csrf }
   $p = @{ Uri = "$base$path"; Method = $method; WebSession = $script:session; Headers = $h; ErrorAction = "Stop" }
   if ($null -ne $body) {
-    # PowerShell 5.1 gửi string body theo ASCII, làm hỏng tiếng Việt -> phải ép UTF-8.
+    # Gửi body UTF-8
     $json = $body | ConvertTo-Json -Depth 8 -Compress
     $p["Body"] = [System.Text.Encoding]::UTF8.GetBytes($json)
     $p["ContentType"] = "application/json; charset=utf-8"
@@ -65,8 +65,7 @@ $r = Api "GET" "/api/auth/me"
 Check "me returns session" ($r.StatusCode -eq 200 -and (Json $r).user.email -eq $email) "status=$($r.StatusCode)"
 
 # 4. missing csrf on write (đã đăng nhập) -> 403
-# PowerShell 5.1 ghi -Headers vào WebRequestSession, nên phải dùng session riêng
-# (sao chép cookie phiên) để không dính header X-CSRF-Token của lần gọi trước.
+# Dùng phiên riêng để không có X-CSRF-Token
 $noCsrfSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 foreach ($c in $session.Cookies.GetCookies($base)) { $noCsrfSession.Cookies.Add($c) }
 $hdrs = @{ "Origin" = "http://localhost:3000" }
@@ -149,6 +148,11 @@ $r = Api "POST" "/api/tasks/$tid/status" @{ status="doing"; version=$ver }
 Check "todo -> doing" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
 $ver = (Json $r).version
 
+# Tải minh chứng trước khi review
+$png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+$r = Api "POST" "/api/tasks/$tid/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png }
+Check "upload evidence before review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
+
 # 12b. stale version -> 409
 $r = Api "POST" "/api/tasks/$tid/status" @{ status="review"; version=($ver-1) }
 Check "stale version -> 409 VERSION_CONFLICT" ($r.StatusCode -eq 409) "status=$($r.StatusCode) $($r.Content)"
@@ -220,8 +224,7 @@ Check "filter status=done -> 1" ($dl.total -eq 1) "total=$($dl.total)"
 $r = Api "GET" "/api/tasks/00000000-0000-0000-0000-000000000001"
 Check "unknown task -> 404" ($r.StatusCode -eq 404) "status=$($r.StatusCode)"
 
-# ---------- Phan quyen: thanh vien khong phai manager ----------
-# Session rieng cho user thu hai, khong dung chung session cua owner.
+# Phân quyền thành viên
 $memberSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $script:memberSession = $memberSession
 $memberEmail = "member_$stamp@example.com"
@@ -271,7 +274,7 @@ $r = MemberApi "PATCH" "/api/projects/$projId" @{ name="doi ten"; description=""
 Check "member updates project -> 403" ($r.StatusCode -eq 403) "status=$($r.StatusCode)"
 
 # 25. member duoc tao task
-$r = MemberApi "POST" "/api/projects/$projId/tasks" @{ title="Task cua member"; description=""; priority="low" }
+$r = MemberApi "POST" "/api/projects/$projId/tasks" @{ title="Task cua member"; description="" }
 Check "member creates task 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
 $memberTask = Json $r
 
@@ -288,6 +291,8 @@ $mt = Json (Api "GET" "/api/tasks/$($memberTask.id)")
 $r = MemberApi "POST" "/api/tasks/$($memberTask.id)/status" @{ status="doing"; version=$mt.version }
 Check "member moves task to doing 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
 $mt = Json $r
+$r = MemberApi "POST" "/api/tasks/$($memberTask.id)/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png }
+Check "member uploads evidence 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 $r = MemberApi "POST" "/api/tasks/$($memberTask.id)/status" @{ status="review"; version=$mt.version }
 Check "member moves task to review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 $mt = Json $r

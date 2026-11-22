@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Dự án</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#18202B}a:hover{color:#C93C12}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 900px; background: #F4F6F8; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px; line-height: 1.55">
+<div style="flex: 0 0 248px; display: flex"><dc-import name="Sidebar" active="none" hint-size="248px,900px"></dc-import></div>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid #DEE3EA; flex-wrap: wrap">
+<b style="font-size: 13.5px">Dự án</b>
+<button type="button" style="margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 32px; min-width: 240px; padding: 0 6px 0 10px; border: 1px solid #DEE3EA; border-radius: 6px; background: #FFFFFF; color: #5C6878; font: 13px 'Literata', Georgia, serif"><dc-import name="Icon" glyph="search" size="14" hint-size="14px,14px"></dc-import> Tìm dự án, trang, lệnh… <span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 1px 5px; border: 1px solid #DEE3EA; border-radius: 4px">Ctrl K</span></button>
+<button type="button" style="display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 3px; border: 1px solid #DEE3EA; border-radius: 999px; background: #FFFFFF; font: 600 13.5px 'Literata', Georgia, serif; color: #18202B"><span style="width: 26px; height: 26px; border-radius: 50%; background: #2E7D5B; color: #FFFFFF; font-size: 11px; display: inline-flex; align-items: center; justify-content: center">NK</span> Nguyễn Nam Khánh</button>
+</header>
+
+<main style="padding: 20px 28px 48px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-family: 'Literata', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.2">Dự án</h1>
+<p style="margin: 6px 0 0; color: #5C6878">3 dự án trong 2 không gian — 45 công việc, 4 trễ hạn, 6 việc đang giao cho bạn.</p>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 14px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="buildings" size="16" hint-size="16px,16px"></dc-import> Tạo không gian</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid #C93C12; border-radius: 6px; background: #C93C12; font: 600 14px 'Literata', Georgia, serif; color: #FFFFFF"><dc-import name="Icon" glyph="plus" size="16" hint-size="16px,16px"></dc-import> Tạo dự án</button>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #EBEEF2">
+<label style="flex: 1 1 220px; max-width: 340px; position: relative; display: flex; align-items: center">
+<span style="position: absolute; left: 10px; color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="search" size="14" hint-size="14px,14px"></dc-import></span>
+<input aria-label="Tìm dự án" placeholder="Tìm theo tên, mã hoặc không gian" style="width: 100%; height: 32px; border: 1px solid #7D8796; border-radius: 6px; padding: 0 10px 0 32px; font: 13.5px 'Literata', Georgia, serif; box-sizing: border-box">
+</label>
+<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px"><input type="checkbox" style="accent-color: #C93C12"> Chỉ dự án tôi là trưởng</label>
+<div style="margin-left: auto; display: inline-flex; padding: 2px; border-radius: 6px; background: #EEF1F5">
+<button type="button" aria-pressed="true" style="display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: #FFFFFF; box-shadow: 0 0 0 1px #DEE3EA; font: 600 12.5px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="rows" size="14" hint-size="14px,14px"></dc-import> Bảng</button>
+<button type="button" aria-pressed="false" style="display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; font: 600 12.5px 'Literata', Georgia, serif; color: #3C4757"><dc-import name="Icon" glyph="squares" size="14" hint-size="14px,14px"></dc-import> Thẻ</button>
+</div>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 13.5px">
+<thead><tr style="background: #F9FAFB; color: #5C6878; font-size: 12px; text-align: left">
+<th style="padding: 8px 12px; width: 32px"><span style="position: absolute; left: -9999px">Gắn sao</span></th><th style="padding: 8px 12px; font-weight: 600">Mã</th><th style="padding: 8px 12px; font-weight: 600">Dự án</th><th style="padding: 8px 12px; font-weight: 600">Sprint hiện tại</th><th style="padding: 8px 12px; font-weight: 600; width: 170px">Tiến độ</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Việc</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Trễ</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Của tôi</th><th style="padding: 8px 12px; font-weight: 600">Vai trò</th>
+</tr></thead>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<tbody>
+<tr style="background: #F9FAFB; border-top: 1px solid #EBEEF2"><td colspan="9" style="padding: 6px 12px; font-size: 12.5px; font-weight: 600; color: #3C4757">{{g.name}} <span style="font-weight: 400; color: #5C6878">— {{g.meta}}</span></td></tr>
+<sc-for list="{{g.items}}" as="p" hint-placeholder-count="2">
+<tr style="border-top: 1px solid #EBEEF2">
+<td style="padding: 8px 12px"><button type="button" aria-label="Gắn sao dự án" aria-pressed="{{p.star}}" style="width: 26px; height: 26px; border: 0; border-radius: 4px; background: transparent; color: {{p.starInk}}; display: inline-flex; align-items: center; justify-content: center"><dc-import name="Icon" glyph="star" size="16" hint-size="16px,16px"></dc-import></button></td>
+<td style="padding: 8px 12px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 1px 7px; border-radius: 4px; background: #EEF1F5">{{p.code}}</span></td>
+<td style="padding: 8px 12px"><a href="ChiTietDuAn.dc.html" style="display: block; font-weight: 600; text-decoration: none">{{p.name}}</a><span style="display: block; font-size: 12.5px; color: #5C6878">{{p.desc}}</span></td>
+<td style="padding: 8px 12px; font-size: 13px">{{p.sprint}}</td>
+<td style="padding: 8px 12px"><span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #EEF1F5; overflow: hidden"><span style="display: block; height: 100%; width: {{p.pct}}; background: #2457C5"></span></span><span style="font-size: 12.5px; color: #5C6878">{{p.pct}}</span></span></td>
+<td style="padding: 8px 12px; text-align: right">{{p.tasks}}</td>
+<td style="padding: 8px 12px; text-align: right; font-weight: 600; color: {{p.lateInk}}">{{p.late}}</td>
+<td style="padding: 8px 12px; text-align: right">{{p.mine}}</td>
+<td style="padding: 8px 12px"><span style="display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: {{p.roleBg}}; color: {{p.roleInk}}">{{p.role}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</sc-for>
+</table>
+</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+var mgr = { role: 'Trưởng dự án', roleBg: '#FDF1EC', roleInk: '#C93C12' };
+var mem = { role: 'Thành viên', roleBg: '#EEF1F5', roleInk: '#5C6878' };
+return {
+groups: [
+{ name: 'Nhóm CNPM - K19', meta: '2 dự án, bạn là chủ không gian', items: [
+Object.assign({ code: 'DA', name: 'Hệ thống quản lý dự án', desc: 'Đồ án môn Công nghệ phần mềm theo Scrum.', sprint: 'Sprint 7 — còn 4 ngày', pct: '36%', tasks: '5/14', late: 3, lateInk: '#A8322A', mine: 2, star: false, starInk: '#8590A0' }, mgr),
+Object.assign({ code: 'WEB', name: 'Website khoa CNTT', desc: 'Trang tin tức và tuyển sinh.', sprint: 'Chưa có sprint chạy', pct: '77%', tasks: '17/22', late: 0, lateInk: '#8590A0', mine: 3, star: false, starInk: '#8590A0' }, mem)
+] },
+{ name: 'CLB Lập trình', meta: '1 dự án', items: [
+Object.assign({ code: 'HACK', name: 'Hackathon 2026', desc: 'Hậu cần và chấm điểm.', sprint: 'Sprint 2 — còn 9 ngày', pct: '22%', tasks: '2/9', late: 1, lateInk: '#A8322A', mine: 1, star: true, starInk: '#B07A12' }, mem)
+] }
+]
+};
+}
+}
+</script>
+</body>
+</html>
