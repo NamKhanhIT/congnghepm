@@ -8,7 +8,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Lời mời tham gia dự án: trưởng dự án nhập email hoặc tên đăng nhập,
+// Lời mời tham gia dự án
 [ApiController]
 [Route("api")]
 public class InvitationsController : ControllerBase
@@ -25,7 +25,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpPost("projects/{projectId:guid}/invitations")]
-    // Gửi lời mời. Chấp nhận email hoặc tên đăng nhập của người được mời.
+    // Gửi lời mời
     public async Task<ActionResult<ProjectInvitationDto>> Invite(
         Guid projectId, [FromBody] InviteProjectMemberRequest request, CancellationToken ct)
     {
@@ -40,7 +40,7 @@ public class InvitationsController : ControllerBase
         if (role is not ("manager" or "member"))
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
 
-        // Tìm người dùng theo email hoặc theo tên đăng nhập (full name không phân biệt hoa thường).
+        // Tìm người dùng 
         var target = await _db.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == identifier.ToLowerInvariant(), ct)
@@ -106,7 +106,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpGet("projects/{projectId:guid}/invitations")]
-    // Danh sách lời mời của dự án.
+    // Danh sách lời mời của dự án
     public async Task<ActionResult<IReadOnlyList<ProjectInvitationDto>>> List(
         Guid projectId, CancellationToken ct)
     {
@@ -126,7 +126,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpGet("invitations")]
-    // Các lời mời đang chờ của chính người đang đăng nhập.
+    // Danh sách lời mời của người dùng
     public async Task<ActionResult<IReadOnlyList<InvitationLookupDto>>> MyInvitations(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -142,7 +142,7 @@ public class InvitationsController : ControllerBase
                 i.InvitedByUser!.FullName, i.ExpiresAt))
             .ToListAsync(ct);
 
-        // Lời mời quá hạn được đánh dấu hết hiệu lực ngay khi đọc.
+        // Xoá lời mời hết hạn
         var expired = rows.Where(r => r.ExpiresAt < DateTimeOffset.UtcNow).Select(r => r.Id).ToList();
         if (expired.Count > 0)
         {
@@ -156,7 +156,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpPost("invitations/{id:guid}/respond")]
-    // Chấp nhận hoặc từ chối lời mời. Chỉ người được mời mới trả lời được.
+    // Phản hồi lời mời
     public async Task<ActionResult<IReadOnlyList<InvitationLookupDto>>> Respond(
         Guid id, [FromBody] RespondInvitationRequest request, CancellationToken ct)
     {
@@ -204,7 +204,7 @@ public class InvitationsController : ControllerBase
         invitation.Status = "accepted";
         await _db.SaveChangesAsync(ct);
 
-        // Trưởng dự án đã gửi lời mời cần biết kết quả.
+        // Gửi thông báo cho người mời
         await _notifications.CreateAsync(
             invitation.InvitedBy,
             "invitationAccepted",
@@ -220,7 +220,7 @@ public class InvitationsController : ControllerBase
     }
 
     [HttpDelete("projects/{projectId:guid}/invitations/{invitationId:guid}")]
-    // Thu hồi lời mời đang chờ.
+    // Thu hồi lời mời
     public async Task<ActionResult> Revoke(Guid projectId, Guid invitationId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

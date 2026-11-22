@@ -190,8 +190,8 @@ public class AuthService
     {
         var security = await _settings.GetSecurityAsync(ct);
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw ApiException.Unauthorized();
-        if (_hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword ?? string.Empty) == PasswordVerificationResult.Failed)
-            throw ApiException.BadRequest("WRONG_PASSWORD", "Mật khẩu hiện tại không đúng.");
+        await VerifyPasswordWithLockoutAsync(user, request.CurrentPassword, security, currentSessionId,
+            "auth.password.change_failed", "Mật khẩu hiện tại không đúng.", ct);
         ValidatePassword(request.NewPassword ?? string.Empty, security.MinPasswordLength);
         if (request.NewPassword == request.CurrentPassword)
             throw ApiException.BadRequest("SAME_PASSWORD", "Mật khẩu mới phải khác mật khẩu hiện tại.");
@@ -221,17 +221,49 @@ public class AuthService
             throw ApiException.Forbidden("Tài khoản này không có vai trò quản trị hệ thống.");
         var session = await _db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct) ?? throw ApiException.Unauthorized();
 
-        if (_hasher.VerifyHashedPassword(user, user.PasswordHash, password ?? string.Empty) == PasswordVerificationResult.Failed)
-        {
-            _audit.Add("admin.elevate", "user", user.Id.ToString(), user.Email, result: "failure");
-            await _db.SaveChangesAsync(ct);
-            throw ApiException.BadRequest("WRONG_PASSWORD", "Mật khẩu không đúng.");
-        }
+        await VerifyPasswordWithLockoutAsync(user, password, security, sessionId, "admin.elevate", "Mật khẩu không đúng.", ct);
 
         session.AdminElevatedUntil = DateTimeOffset.UtcNow.AddMinutes(Math.Clamp(security.AdminElevationMinutes, 5, 8 * 60));
         _audit.Add("admin.elevate", "user", user.Id.ToString(), user.Email, new { until = session.AdminElevatedUntil });
         await _db.SaveChangesAsync(ct);
         return ToDto(user, session);
+    }
+
+    // Kiểm tra lại mật khẩu khi đã đăng nhập (vào chế độ quản trị, đổi mật khẩu).
+    // Dùng chung bộ đếm sai và khoá tạm với đăng nhập; khi bị khoá thì thu hồi luôn phiên hiện tại
+    // để kẻ đã chiếm phiên không thể dò mật khẩu tiếp.
+    private async Task VerifyPasswordWithLockoutAsync(
+        User user, string? password, SecuritySettings security, Guid? sessionId,
+        string failureAction, string wrongMessage, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (user.LockedUntil is { } lockedUntil && lockedUntil > now)
+            throw new ApiException(429, "TOO_MANY_ATTEMPTS", "Bạn đã nhập sai quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.");
+
+        if (_hasher.VerifyHashedPassword(user, user.PasswordHash, password ?? string.Empty) != PasswordVerificationResult.Failed)
+        {
+            if (user.FailedLoginCount != 0) user.FailedLoginCount = 0;
+            return;
+        }
+
+        user.FailedLoginCount += 1;
+        var locked = security.MaxFailedLogins > 0 && user.FailedLoginCount >= security.MaxFailedLogins;
+        if (locked)
+        {
+            user.LockedUntil = now.AddMinutes(Math.Max(1, security.LockoutMinutes));
+            user.FailedLoginCount = 0;
+            if (sessionId is not null)
+            {
+                var session = await _db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+                if (session is not null) session.RevokedAt = now;
+            }
+        }
+        _audit.Add(failureAction, "user", user.Id.ToString(), user.Email, new { locked }, result: "failure");
+        await _db.SaveChangesAsync(ct);
+
+        if (locked)
+            throw new ApiException(429, "TOO_MANY_ATTEMPTS", "Bạn đã nhập sai quá nhiều lần nên phiên đã bị đăng xuất. Vui lòng đợi vài phút rồi đăng nhập lại.");
+        throw ApiException.BadRequest("WRONG_PASSWORD", wrongMessage);
     }
 
     public async Task LeaveAdminModeAsync(Guid sessionId, CancellationToken ct = default)

@@ -244,13 +244,14 @@ export default function ProjectPage({ params }) {
     if (!form.title.trim()) return push('Tiêu đề công việc không được để trống.', 'warn');
     setBusy(true);
     try {
-      const created = await api.post(`/projects/${projectId}/tasks`, {
-        title: form.title.trim(),
-        description: form.description.trim(),
-        priority: form.priority,
-        assigneeId: form.assigneeId || null,
-        dueAt: form.dueAt ? fromVnLocalISO(form.dueAt) : null,
-      });
+      const body = { title: form.title.trim(), description: form.description.trim() };
+      // Ưu tiên, người phụ trách và hạn chót cần quyền riêng; thành viên thường chỉ gửi tiêu đề và mô tả.
+      if (canManage) {
+        body.priority = form.priority;
+        body.assigneeId = form.assigneeId || null;
+        body.dueAt = form.dueAt ? fromVnLocalISO(form.dueAt) : null;
+      }
+      const created = await api.post(`/projects/${projectId}/tasks`, body);
       setTasks((current) => [...current, created]);
       setForm({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '' });
       setShowCreate(false);
@@ -661,13 +662,13 @@ export default function ProjectPage({ params }) {
               </div>
               <div className="field">
                 <label className="lbl" htmlFor="t-pri">Ưu tiên</label>
-                <select id="t-pri" className="select" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+                <select id="t-pri" className="select" value={form.priority} disabled={!canManage} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
                   {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label className="lbl" htmlFor="t-assignee">Người phụ trách</label>
-                <select id="t-assignee" className="select" value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+                <select id="t-assignee" className="select" value={form.assigneeId} disabled={!canManage} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
                   <option value="">Chưa giao</option>
                   {members.map((member) => (
                     <option key={member.userId} value={member.userId}>{member.fullName}</option>
@@ -679,9 +680,13 @@ export default function ProjectPage({ params }) {
                 <DateTimeField
                   id="t-due"
                   value={form.dueAt}
+                  disabled={!canManage}
                   onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
                 />
               </div>
+              {!canManage ? (
+                <p className="hint field full">Chỉ trưởng dự án mới đặt được ưu tiên, người phụ trách và hạn chót.</p>
+              ) : null}
             </div>
           </div>
       </Drawer>

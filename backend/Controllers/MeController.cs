@@ -5,8 +5,6 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Dữ liệu điều hướng gom trong một lần gọi: không gian, dự án, số đếm cho badge và cờ vai trò.
-// Sidebar dùng endpoint này thay vì gọi nhiều API mỗi lần đổi trang.
 [ApiController]
 [Route("api/me")]
 public class MeController : ControllerBase
@@ -21,7 +19,6 @@ public class MeController : ControllerBase
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
         var now = DateTimeOffset.UtcNow;
         var vnToday = now.ToOffset(TimeSpan.FromHours(7)).Date;
-        // Npgsql chỉ nhận DateTimeOffset UTC cho timestamptz.
         var endOfToday = new DateTimeOffset(vnToday.AddDays(1), TimeSpan.FromHours(7)).ToUniversalTime();
         var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? string.Empty;
 
@@ -90,7 +87,7 @@ public class MeController : ControllerBase
         });
     }
 
-    // Công việc đang "Chờ duyệt" ở các dự án mình là trưởng dự án.
+    // Hàng đợi review nhiệm vụ
     [HttpGet("review-queue")]
     public async Task<IActionResult> ReviewQueue(CancellationToken ct)
     {
@@ -122,7 +119,7 @@ public class MeController : ControllerBase
         return Ok(rows);
     }
 
-    // Hoạt động gần đây: các lần chuyển trạng thái trong những dự án mình là thành viên.
+    // Hoạt động gần đây
     [HttpGet("activity")]
     public async Task<IActionResult> Activity([FromQuery] Guid? projectId, [FromQuery] int take = 20, CancellationToken ct = default)
     {

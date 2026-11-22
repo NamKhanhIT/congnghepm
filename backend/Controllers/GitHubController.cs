@@ -54,7 +54,7 @@ public class GitHubController : ControllerBase
         if (verified is null)
             throw ApiException.BadRequest("GITHUB_VERIFY_FAILED", "Không xác minh được repository với GitHub. Kiểm tra lại installation và repository.");
 
-        // Một repository chỉ được gắn với một dự án trong MVP.
+        // Ràng buộc repo với dự án
         var usedByOther = await _db.GitHubRepositories
             .AnyAsync(r => r.GitHubRepositoryId == verified.Id && r.ProjectId != projectId, ct);
         if (usedByOther)
@@ -90,7 +90,6 @@ public class GitHubController : ControllerBase
         var repo = await _db.GitHubRepositories.FirstOrDefaultAsync(r => r.ProjectId == projectId, ct);
         if (repo is null) throw ApiException.NotFound("Dự án chưa kết nối repository GitHub.");
 
-        // Ngắt kết nối nhưng giữ lịch sử commit và liên kết task.
         repo.Status = "disconnected";
         repo.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);

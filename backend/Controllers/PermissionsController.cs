@@ -6,7 +6,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Ma trận phân quyền chi tiết trong dự án. Vai trò (manager/member) vẫn là nền tảng,
+// Phân quyền dự án
 [ApiController]
 [Route("api/projects/{projectId:guid}/permissions")]
 public class PermissionsController : ControllerBase
@@ -21,7 +21,6 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpGet]
-    // Danh mục quyền và ma trận quyền theo từng thành viên.
     public async Task<ActionResult<PermissionMatrixDto>> GetMatrix(Guid projectId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -42,7 +41,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpGet("{userId:guid}")]
-    // Quyền hiệu lực của một thành viên (mặc định theo vai trò + ghi đè).
+    // Quyền của thành viên
     public async Task<ActionResult<IReadOnlyList<PermissionCellDto>>> GetForMember(
         Guid projectId, Guid userId, CancellationToken ct)
     {
@@ -57,12 +56,11 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpPut("{userId:guid}")]
-    // Lưu quyền của một thành viên. Quyền không nằm trong danh mục sẽ bị từ chối.
+    // Lưu quyền của một thành viên
     public async Task<ActionResult<IReadOnlyList<PermissionCellDto>>> SetForMember(
         Guid projectId, Guid userId, [FromBody] SetPermissionsRequest request, CancellationToken ct)
     {
         var callerId = User.UserId() ?? throw ApiException.Unauthorized();
-        // Chỉ người có quyền quản lý phân quyền mới gán được quyền.
         await _access.RequirePermissionAsync(projectId, callerId, "member.managePermissions", ct);
 
         var member = await _access.RequireProjectMemberAsync(projectId, userId, ct);
@@ -78,15 +76,12 @@ public class PermissionsController : ControllerBase
         foreach (var key in granted.Intersect(denied, StringComparer.OrdinalIgnoreCase))
             throw ApiException.BadRequest("CONFLICTING_PERMISSION", $"Quyền “{key}” không thể vừa bật vừa tắt.");
 
-        // Quyền nền tảng không thể bị tắt để tránh khoá thành viên khỏi chính dự án.
         foreach (var key in ProjectPermissions.AlwaysGranted)
         {
             if (denied.Contains(key, StringComparer.OrdinalIgnoreCase))
                 throw ApiException.BadRequest("PERMISSION_LOCKED", $"Quyền “{key}” luôn bật và không thể tắt.");
         }
 
-        // Trưởng dự án không thể tự tước quyền quản lý phân quyền của chính mình,
-        // nếu không dự án sẽ không còn ai chỉnh được ma trận.
         if (userId == callerId && member.Role == "manager"
             && !granted.Contains("member.managePermissions", StringComparer.OrdinalIgnoreCase))
             throw ApiException.Conflict("LAST_PERMISSION_ADMIN", "Bạn không thể tự tước quyền quản lý phân quyền của mình.");
@@ -137,7 +132,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpPost("reset/{userId:guid}")]
-    // Xoá toàn bộ ghi đè của một thành viên, trả về quyền mặc định theo vai trò.
+    // Đặt lại quyền của một thành viên về mặc định theo vai trò
     public async Task<ActionResult<IReadOnlyList<PermissionCellDto>>> ResetMember(
         Guid projectId, Guid userId, CancellationToken ct)
     {

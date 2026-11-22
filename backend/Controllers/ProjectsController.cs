@@ -23,7 +23,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpGet]
-    // Danh sách dự án người dùng được phép truy cập, kèm số liệu công việc để dựng màn "Tổng quan".
+    // Danh sách dự án của người dùng
     public async Task<ActionResult<IReadOnlyList<ProjectSummaryDto>>> List(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -112,7 +112,6 @@ public class ProjectsController : ControllerBase
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
 
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == id, ct);
-        // Chỉ thêm người đã thuộc workspace của dự án.
         var inWorkspace = await _db.WorkspaceMembers
             .AnyAsync(m => m.WorkspaceId == project.WorkspaceId && m.UserId == request.UserId, ct);
         if (!inWorkspace)
@@ -135,7 +134,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/members/{userId:guid}")]
-    // Gỡ thành viên khỏi dự án. Người bị gỡ mất quyền truy cập ngay ở request kế tiếp.
+    // Xóa thành viên ra khỏi dự án
     public async Task<ActionResult> RemoveMember(Guid id, Guid userId, CancellationToken ct)
     {
         var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -146,8 +145,6 @@ public class ProjectsController : ControllerBase
         if (membership is null)
             throw ApiException.NotFound("Người dùng này không phải thành viên của dự án.");
 
-        // Không cho trưởng dự án tự gỡ mình khi đó là trưởng duy nhất,
-        // nếu không dự án sẽ không còn ai quản lý được.
         if (membership.Role == "manager")
         {
             var otherManagers = await _db.ProjectMembers
@@ -156,9 +153,6 @@ public class ProjectsController : ControllerBase
                 throw ApiException.Conflict("LAST_MANAGER", "Dự án phải còn ít nhất một trưởng dự án.");
         }
 
-        // Công việc đang giao cho người bị gỡ phải được trả về trạng thái "chưa giao"
-        // trước khi xoá thành viên, vì khóa ngoại (project_id, assignee_id) tham chiếu tới
-        // bảng thành viên dự án. Công việc vẫn giữ nguyên trong dự án.
         var affectedTasks = await _db.Tasks
             .Where(t => t.ProjectId == id && t.AssigneeId == userId)
             .ExecuteUpdateAsync(setters => setters
@@ -172,7 +166,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpPatch("{id:guid}/members/{userId:guid}/role")]
-    // Đổi vai trò của một thành viên. Khi nâng lên manager,
+    // Đổi vai trò của một thành viên
     public async Task<ActionResult<ProjectMemberDto>> ChangeRole(
         Guid id, Guid userId, [FromBody] ChangeProjectRoleRequest request, CancellationToken ct)
     {
@@ -190,7 +184,6 @@ public class ProjectsController : ControllerBase
 
         if (membership.Role == role) return Ok(ToMemberDto(membership));
 
-        // Không cho bỏ vai trò trưởng của người duy nhất còn giữ vai trò này.
         if (membership.Role == "manager")
         {
             var otherManagers = await _db.ProjectMembers
@@ -216,7 +209,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/transfer")]
-    // Chuyển dự án sang không gian làm việc khác. Thành viên của dự án phải là thành viên của không gian đích,
+    // Chuyển dự án sang không gian làm việc khác
     public async Task<ActionResult<ProjectDto>> Transfer(
         Guid id, [FromBody] TransferProjectRequest request, CancellationToken ct)
     {
@@ -228,7 +221,6 @@ public class ProjectsController : ControllerBase
         if (project.WorkspaceId == targetWorkspaceId)
             throw ApiException.BadRequest("SAME_WORKSPACE", "Dự án đã nằm trong không gian làm việc này.");
 
-        // Người chuyển dự án phải là chủ sở hữu của không gian đích để quản lý được.
         await _access.RequireWorkspaceOwnerAsync(targetWorkspaceId, currentUserId, ct);
 
         var targetCode = (request.Code ?? string.Empty).Trim().ToUpperInvariant();
@@ -241,14 +233,11 @@ public class ProjectsController : ControllerBase
         var sourceWorkspaceId = project.WorkspaceId;
         var members = await _db.ProjectMembers.Where(m => m.ProjectId == id).ToListAsync(ct);
 
-        // Thành viên không thuộc không gian đích sẽ không còn hợp lệ trong dự án.
         var targetMembers = await _db.WorkspaceMembers
             .Where(m => m.WorkspaceId == targetWorkspaceId)
             .Select(m => m.UserId)
             .ToListAsync(ct);
 
-        // Chuyển dự án đổi đồng thời projects.workspace_id và project_members.workspace_id,
-        // nên hai khoá ngoại composite của project_members phải được hoãn kiểm tra tới cuối.
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         await _db.Database.ExecuteSqlRawAsync(
             $"SET CONSTRAINTS {DeferrableConstraints.ProjectMembersConstraints} DEFERRED", ct);
@@ -271,8 +260,6 @@ public class ProjectsController : ControllerBase
                 .ExecuteDeleteAsync(ct);
         }
 
-        // Đổi không gian của dự án bằng SQL trực tiếp: projects.workspace_id nằm trong
-        // khoá phụ (ux_projects_id_workspace_id) nên EF không cho sửa qua thuộc tính.
         await _db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE projects
                SET workspace_id = {targetWorkspaceId}, code = {targetCode}, updated_at = {DateTimeOffset.UtcNow}
@@ -306,7 +293,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    // Xoá dự án cùng toàn bộ công việc, sprint và lịch sử của dự án.
+    // Xóa dự án
     public async Task<ActionResult> Delete(
         Guid id, [FromBody] DeleteProjectRequest request, [FromServices] FileStorageService storage, CancellationToken ct)
     {
@@ -318,8 +305,6 @@ public class ProjectsController : ControllerBase
         if (!string.Equals(confirm, project.Code, StringComparison.OrdinalIgnoreCase))
             throw ApiException.BadRequest("INVALID_CONFIRM", "Mã xác nhận không đúng. Nhập chính xác mã dự án để xoá.");
 
-        // Dữ liệu phụ thuộc phải xoá trước theo thứ tự khoá ngoại. Gói trong transaction để
-        // không bao giờ còn dự án "xoá dở" nếu một bước lỗi.
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         await _db.TaskAttachments.Where(a => a.ProjectId == id).ExecuteDeleteAsync(ct);
         await _db.ReminderDeliveries.Where(d => _db.Tasks.Any(t => t.Id == d.TaskId && t.ProjectId == id)).ExecuteDeleteAsync(ct);
@@ -339,7 +324,6 @@ public class ProjectsController : ControllerBase
         await _db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
         await tx.CommitAsync(ct);
 
-        // Dọn tệp minh chứng trên đĩa sau khi dữ liệu đã xoá xong.
         storage.DeleteFolder(FileStorageService.ProjectFolder(id));
         return NoContent();
     }

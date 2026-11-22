@@ -14,7 +14,6 @@ public class AuthController : ControllerBase
 
     public AuthController(AuthService auth) => _auth = auth;
 
-    // Cấu hình công khai cho trang đăng nhập: có cho tự đăng ký không, độ dài mật khẩu tối thiểu.
     [HttpGet("config")]
     public async Task<ActionResult<AuthConfigDto>> Config(CancellationToken ct)
         => Ok(await _auth.GetPublicConfigAsync(ct));
@@ -42,12 +41,12 @@ public class AuthController : ControllerBase
         var user = await _auth.GetUserAsync(userId.Value, User.SessionId(), ct);
         if (user is null) throw ApiException.Unauthorized();
 
-        // Cookie CSRF đã cấp cho JavaScript đọc; backend tự kiểm tra hash khi ghi.
+        // CSRF to Cookie
         var csrf = Request.Cookies[AuthService.CsrfCookieName] ?? string.Empty;
         return Ok(new SessionDto(user, csrf));
     }
 
-    // Đổi mật khẩu — dùng cho cả "bắt buộc đổi ở lần đăng nhập đầu" và tab Bảo mật.
+    // Đổi mật khẩu 
     [HttpPost("change-password")]
     public async Task<ActionResult<UserDto>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
@@ -55,7 +54,7 @@ public class AuthController : ControllerBase
         return Ok(await _auth.ChangePasswordAsync(userId, User.SessionId(), request, ct));
     }
 
-    // Phiên đăng nhập của chính người dùng (tab Bảo mật).
+    // Lưu sessions
     [HttpGet("sessions")]
     public async Task<IActionResult> Sessions([FromServices] AppDbContext db, CancellationToken ct)
     {
@@ -81,7 +80,7 @@ public class AuthController : ControllerBase
         return NoContent();
     }
 
-    // Vào chế độ quản trị: nhập lại mật khẩu.
+    // Nâng quyền admin
     [HttpPost("elevate")]
     public async Task<ActionResult<UserDto>> Elevate([FromBody] ElevateRequest request, CancellationToken ct)
     {
@@ -119,7 +118,6 @@ public class AuthController : ControllerBase
             Path = "/",
             IsEssential = true
         });
-        // Cookie CSRF cùng origin để JavaScript đọc và gửi kèm header.
         Response.Cookies.Append(AuthService.CsrfCookieName, csrfToken, new CookieOptions
         {
             HttpOnly = false,

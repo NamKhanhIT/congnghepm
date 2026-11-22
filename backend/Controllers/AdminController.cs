@@ -12,10 +12,6 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Khu Quản trị hệ thống. Program.cs đã chặn mọi /api/admin/* nếu người gọi không phải
-// admin hệ thống hoặc chưa nhập lại mật khẩu (chế độ quản trị).
-// Nguyên tắc phân tách nhiệm vụ: API này KHÔNG BAO GIỜ trả về nội dung công việc
-// (tiêu đề, mô tả, tệp) — chỉ siêu dữ liệu và số đếm.
 [ApiController]
 [Route("api/admin")]
 public class AdminController : ControllerBase
@@ -35,8 +31,7 @@ public class AdminController : ControllerBase
 
     private Guid Me => User.UserId() ?? throw ApiException.Unauthorized();
 
-    // ================= Tổng quan =================
-
+    //Tổng quan
     [HttpGet("overview")]
     public async Task<IActionResult> Overview(CancellationToken ct)
     {
@@ -76,7 +71,7 @@ public class AdminController : ControllerBase
             invitationsExpired = await _db.ProjectInvitations.AsNoTracking().CountAsync(i => i.Status == "pending" && i.ExpiresAt <= now, ct)
         };
 
-        // Chuỗi theo tuần (8 tuần gần nhất) — tính trong bộ nhớ cho đơn giản và không phụ thuộc hàm SQL.
+        // Thống kê theo tuần trong 8 tuần gần đây.
         var newUserDates = await users.Where(u => u.CreatedAt >= eightWeeks).Select(u => u.CreatedAt).ToListAsync(ct);
         var doneDates = await _db.Tasks.AsNoTracking()
             .Where(t => t.CompletedAt != null && t.CompletedAt >= eightWeeks)
@@ -96,7 +91,7 @@ public class AdminController : ControllerBase
             };
         }).ToList();
 
-        // Những điểm cần quản trị viên chú ý.
+        // Lưu ý cho admin
         var attention = new List<object>();
         if (userStats.unverified > 0)
             attention.Add(new { level = "info", text = $"{userStats.unverified} tài khoản chưa xác thực email", href = "/quan-tri/tai-khoan?status=unverified" });
@@ -144,7 +139,7 @@ public class AdminController : ControllerBase
         return now - SystemRuntime.ReminderLastRunAt.Value > TimeSpan.FromMinutes(5) ? "degraded" : "healthy";
     }
 
-    // ================= Tài khoản =================
+    // Tài khoản
 
     // Lọc/sắp xếp trên IQueryable<User> TRƯỚC khi chiếu sang DTO để EF dịch được sang SQL.
     private IQueryable<AdminUserRowDto> UserRows(IQueryable<User> source, DateTimeOffset now) =>
@@ -366,7 +361,6 @@ public class AdminController : ControllerBase
                     throw ApiException.BadRequest("LAST_ADMIN", "Không thể hạ quyền quản trị viên cuối cùng.");
                 changes["systemRole"] = new { before = user.SystemRole, after = role };
                 user.SystemRole = role;
-                // Thay đổi đặc quyền: thu hồi các phiên để vai trò mới có hiệu lực ngay.
                 await RevokeAllSessionsAsync(user.Id, ct);
             }
         }
@@ -412,7 +406,6 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-    // Gỡ khoá tạm do đăng nhập sai nhiều lần (không đổi trạng thái hoạt động).
     [HttpPost("users/{id:guid}/clear-login-lock")]
     public async Task<IActionResult> ClearLoginLock(Guid id, CancellationToken ct)
     {
@@ -438,7 +431,6 @@ public class AdminController : ControllerBase
         user.LockedUntil = null;
         user.FailedLoginCount = 0;
         user.UpdatedAt = DateTimeOffset.UtcNow;
-        // Đặt lại mật khẩu thì đăng xuất mọi thiết bị (OWASP / Google Workspace).
         var revoked = await RevokeAllSessionsAsync(user.Id, ct);
         _audit.Add("admin.user.password_reset", "user", user.Id.ToString(), user.Email, new { revokedSessions = revoked });
         await _db.SaveChangesAsync(ct);
@@ -479,7 +471,6 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-    // Chỉ xoá được tài khoản chưa tạo dữ liệu; các trường hợp khác dùng "Khoá".
     [HttpDelete("users/{id:guid}")]
     public async Task<IActionResult> DeleteUser(Guid id, CancellationToken ct)
     {
@@ -517,7 +508,6 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-    // Nhập hàng loạt từ CSV: ho_ten,email,so_dien_thoai,vai_tro,khong_gian
     [HttpPost("users/import")]
     public async Task<ActionResult<AdminImportResponse>> Import([FromBody] AdminImportRequest request, CancellationToken ct)
     {
@@ -596,8 +586,7 @@ public class AdminController : ControllerBase
         return Ok(new AdminImportResponse(request.DryRun, toCreate.Count, rows.Count - toCreate.Count, created, rows));
     }
 
-    // ================= Không gian & dự án (chỉ siêu dữ liệu) =================
-
+    // Không gian làm việc
     [HttpGet("workspaces")]
     public async Task<IActionResult> Workspaces([FromQuery] string? q, CancellationToken ct)
     {
@@ -675,7 +664,7 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-    // ================= Thông báo hệ thống =================
+    // Thông báo hệ thống
 
     private static string AnnouncementState(SystemAnnouncement a, DateTimeOffset now)
     {
@@ -769,7 +758,7 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-    // ================= Nhật ký kiểm toán =================
+    // Nhật ký
 
     private IQueryable<AuditLog> FilterAudit(DateTimeOffset? from, DateTimeOffset? to, string? q, string? action, string? result, Guid? actorId)
     {
@@ -822,7 +811,7 @@ public class AdminController : ControllerBase
         return CsvFile(sb.ToString(), "nhat-ky-kiem-toan.csv");
     }
 
-    // ================= Tình trạng hệ thống =================
+    // Sức khoẻ hệ thống
 
     [HttpGet("system/health")]
     public async Task<ActionResult<SystemHealthDto>> Health(
@@ -843,7 +832,6 @@ public class AdminController : ControllerBase
                 ["Hệ điều hành"] = RuntimeInformation.OSDescription
             }, now));
 
-        // Cơ sở dữ liệu
         var sw = Stopwatch.StartNew();
         try
         {
@@ -938,7 +926,7 @@ public class AdminController : ControllerBase
         return Ok(new SystemHealthDto(overall, checks, info));
     }
 
-    // ================= Cấu hình =================
+    // Cấu hình hệ thống
 
     [HttpGet("settings")]
     public async Task<ActionResult<AdminSettingsDto>> GetSettings(CancellationToken ct)
@@ -976,7 +964,7 @@ public class AdminController : ControllerBase
         return await GetSettings(ct);
     }
 
-    // ================= Tiện ích =================
+    // Các hàm tiện ích
 
     private async Task<User> FindUserAsync(Guid id, CancellationToken ct)
         => await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct) ?? throw ApiException.NotFound("Không tìm thấy tài khoản.");
@@ -1005,7 +993,7 @@ public class AdminController : ControllerBase
         return v is "admin" or "quản trị" or "quan_tri" or "quan tri" or "quản trị viên" ? "admin" : "user";
     }
 
-    // Mật khẩu tạm 12 ký tự, bỏ các ký tự dễ nhầm (0/O, 1/l/I).
+    // Tạo mật khẩu tạm 
     private static string GeneratePassword()
     {
         const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -1045,7 +1033,6 @@ public class AdminController : ControllerBase
         return needs ? $"\"{escaped}\"" : escaped;
     }
 
-    // UTF-8 có BOM để Excel giữ đúng dấu tiếng Việt.
     private FileContentResult CsvFile(string content, string fileName)
     {
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(content)).ToArray();
@@ -1071,7 +1058,6 @@ public class AdminController : ControllerBase
 }
 
 // Thông báo hệ thống đang hiệu lực — mọi người dùng đã đăng nhập đều đọc được.
-// Không đưa thông tin nhạy cảm vào thông báo (GitLab cũng cảnh báo điều này).
 [ApiController]
 [Route("api/announcements")]
 public class AnnouncementsController : ControllerBase

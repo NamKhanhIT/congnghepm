@@ -8,7 +8,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Hồ sơ cá nhân và cấu hình tài khoản: avatar, điện thoại, xác thực email, tuỳ chỉnh thông báo và nhắc việc.
+// Hồ sơ cá nhân
 [ApiController]
 [Route("api/profile")]
 public class ProfileController : ControllerBase
@@ -23,7 +23,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpPost("avatar")]
-    // Tải ảnh đại diện của tài khoản lên. Trả về đường dẫn để frontend đưa vào hồ sơ.
+    // Upload avatars
     public async Task<ActionResult<AvatarUploadResultDto>> UploadAvatar(
         [FromBody] UploadAvatarRequest request, CancellationToken ct)
     {
@@ -50,7 +50,7 @@ public class ProfileController : ControllerBase
         if (bytes.Length > maxBytes)
             throw ApiException.BadRequest("FILE_TOO_LARGE", $"Ảnh đại diện phải nhỏ hơn {maxBytes / (1024 * 1024)} MB.");
 
-        // Chỉ nhận PNG/JPG/GIF/WEBP và nội dung phải đúng là ảnh (chặn SVG chứa script).
+        
         var file = FileStorageService.Validate(request.FileName ?? "avatar.png", bytes, onlyImages: true);
         var relativePath = await _storage.SaveAsync(
             Path.Combine("avatars", userId.ToString("N")),
@@ -60,12 +60,10 @@ public class ProfileController : ControllerBase
 
         var oldPath = user.AvatarStoragePath;
         user.AvatarStoragePath = relativePath;
-        // Tham số v đổi mỗi lần tải để trình duyệt không dùng ảnh cũ trong cache.
         user.AvatarUrl = $"/api/profile/avatar/{userId}?v={Guid.NewGuid():N}";
         user.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
 
-        // Xoá ảnh cũ sau khi đã lưu ảnh mới để không tích tụ tệp rác.
         if (!string.IsNullOrEmpty(oldPath))
         {
             try { _storage.Delete(oldPath); } catch { /* tệp cũ đã mất, không chặn việc lưu ảnh mới */ }
@@ -75,7 +73,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpDelete("avatar")]
-    // Gỡ ảnh đại diện, quay về chữ viết tắt của tên.
+    // Xoá avatar
     public async Task<ActionResult<ProfileDto>> DeleteAvatar(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -96,7 +94,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpGet("avatar/{userId:guid}")]
-    // Trả về ảnh đại diện để hiển thị trực tiếp trong thẻ .
+    // Lấy user avatar
     public async Task<IActionResult> GetAvatar(Guid userId, CancellationToken ct)
     {
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
@@ -106,7 +104,6 @@ public class ProfileController : ControllerBase
         var stream = _storage.Open(user.AvatarStoragePath);
         if (stream is null) throw ApiException.NotFound("Không tìm thấy ảnh đại diện trên máy chủ.");
 
-        // Ảnh cũ (trước Sprint 4) có thể là SVG: không trả inline nữa, chỉ trả các định dạng ảnh raster.
         var ext = Path.GetExtension(user.AvatarStoragePath).ToLowerInvariant();
         if (!FileStorageService.ImageExtensions.Contains(ext))
         {
@@ -157,8 +154,6 @@ public class ProfileController : ControllerBase
             user.Phone = phone.Length == 0 ? null : phone;
         }
 
-        // Ảnh đại diện chỉ đổi qua POST/DELETE /api/profile/avatar. PATCH chỉ chấp nhận
-        // giữ nguyên đường dẫn ảnh của chính mình hoặc chuỗi rỗng (= gỡ ảnh).
         if (request.AvatarUrl is not null)
         {
             var url = request.AvatarUrl.Trim();
@@ -224,7 +219,6 @@ public class ProfileController : ControllerBase
         settings.QuietHoursStart = ParseTime(request.QuietHoursStart, "quietHoursStart");
         settings.QuietHoursEnd = ParseTime(request.QuietHoursEnd, "quietHoursEnd");
 
-        // Chỉ một đầu khung giờ im lặng thì không có tác dụng.
         if (settings.QuietHoursStart is null || settings.QuietHoursEnd is null)
         {
             settings.QuietHoursStart = null;
@@ -237,7 +231,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpPost("email-verification/send")]
-    // Tạo mã xác thực email. Mã trả về cho frontend chỉ ở môi trường phát triển,
+    // Tạo mã xác thực email
     public async Task<ActionResult<EmailVerificationResultDto>> SendEmailVerification(CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();

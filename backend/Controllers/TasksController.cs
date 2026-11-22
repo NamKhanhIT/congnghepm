@@ -152,7 +152,8 @@ public class TasksController : ControllerBase
         // Phân công, ưu tiên và hạn chót là việc của người có quyền tương ứng.
         if (request.AssigneeId is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.assign", ct))
             throw ApiException.Forbidden("Bạn không có quyền phân công công việc.");
-        if (request.Priority is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
+        // Ưu tiên mặc định "medium" coi như không đặt, để thành viên chỉ có quyền tạo việc vẫn tạo được.
+        if (priority != "medium" && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
             throw ApiException.Forbidden("Bạn không có quyền đặt ưu tiên cho công việc.");
         if (request.DueAt is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
             throw ApiException.Forbidden("Bạn không có quyền đặt hạn chót cho công việc.");

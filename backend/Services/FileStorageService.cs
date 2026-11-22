@@ -192,10 +192,13 @@ public class FileStorageService
 // Thêm các header an toàn cho phản hồi tệp do người dùng tải lên.
 public static class FileResponseHeaders
 {
-    public static void Apply(HttpResponse response)
+    public static void Apply(HttpResponse response, string? contentType = null)
     {
         response.Headers["X-Content-Type-Options"] = "nosniff";
-        response.Headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+        // Trình xem PDF tích hợp của Chromium không chạy trong tài liệu bị sandbox / default-src 'none',
+        // nên PDF (đã kiểm tra chữ ký %PDF-) không gắn CSP này; mọi loại khác vẫn bị sandbox.
+        if (!string.Equals(contentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+            response.Headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
         response.Headers["Cache-Control"] = "private, max-age=300";
         response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
     }
