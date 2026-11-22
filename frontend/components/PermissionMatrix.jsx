@@ -5,15 +5,7 @@ import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { avatarClass, initials } from '../lib/constants.mjs';
 
-// Ma trận phân quyền chi tiết của dự án.
-//
-// Bố cục theo ảnh mẫu: mỗi nhóm quyền là một khối, mỗi thành viên là một cột,
-// mỗi ô là một quyền có thể bật/tắt riêng cho thành viên đó.
-//
-// Mỗi ô có ba trạng thái:
-//   - có ghi đè  → người dùng đã bật/tắt riêng, hiển thị theo giá trị đó
-//   - không ghi đè → kế thừa quyền mặc định của vai trò (manager/member)
-//   - quyền nền tảng → luôn bật, không thể tắt
+// Ma trận phân quyền
 export default function PermissionMatrix({ projectId, canManage, onChanged }) {
   const [matrix, setMatrix] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -36,7 +28,7 @@ export default function PermissionMatrix({ projectId, canManage, onChanged }) {
     load();
   }, [load]);
 
-  // Nhóm quyền theo đúng thứ tự backend trả về.
+  // Nhóm quyền
   const grouped = useMemo(() => {
     if (!matrix) return [];
     const map = new Map();
@@ -64,7 +56,7 @@ export default function PermissionMatrix({ projectId, canManage, onChanged }) {
     const next = !current.granted;
     setBusyKey(key);
 
-    // Cập nhật ngay để giao diện phản hồi tức thì, hoàn tác nếu server từ chối.
+    // Cập nhật ngay, lỗi thì hoàn tác
     setMatrix((prev) => ({
       ...prev,
       rows: prev.rows.map((item) =>
@@ -82,7 +74,7 @@ export default function PermissionMatrix({ projectId, canManage, onChanged }) {
     try {
       const granted = [];
       const denied = [];
-      // Gửi lại toàn bộ quyền của thành viên sau khi đổi một ô.
+      // Lưu quyền của thành viên
       const updated = matrix.rows
         .find((item) => item.userId === row.userId)
         .permissions.map((cell) =>

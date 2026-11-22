@@ -4,7 +4,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-// Kiểm tra quyền theo từng dự án và tài nguyên ở backend.
+// Kiểm tra quyền trong dự án
 public class AccessService
 {
     private readonly AppDbContext _db;
@@ -28,7 +28,7 @@ public class AccessService
         return member;
     }
 
-    // Yêu cầu người dùng có một quyền cụ thể trong dự án.
+    // Yêu cầu một quyền
     public async Task<ProjectMember> RequirePermissionAsync(
         Guid projectId, Guid userId, string permission, CancellationToken ct = default)
     {
@@ -39,11 +39,11 @@ public class AccessService
         return member;
     }
 
-    // Kiểm tra một quyền cụ thể mà không ném lỗi.
+    // Kiểm tra một quyền
     public async Task<bool> HasPermissionAsync(
         Guid projectId, Guid userId, string role, string permission, CancellationToken ct = default)
     {
-        // Quyền nền tảng không thể bị tắt.
+        // Quyền luôn bật
         if (ProjectPermissions.AlwaysGranted.Contains(permission, StringComparer.OrdinalIgnoreCase))
             return true;
 
@@ -52,8 +52,7 @@ public class AccessService
 
         var defaultGranted = role == "manager" ? definition.DefaultForManager : definition.DefaultForMember;
 
-        // Ghi đè tường minh trong ma trận phân quyền được ưu tiên — cả cấp thêm lẫn thu hồi,
-        // để quyền thực thi khớp với những gì ma trận hiển thị (GetMatrixAsync).
+        // Ưu tiên ghi đè trong ma trận
         var grantedOverride = await _db.ProjectPermissions
             .AsNoTracking()
             .Where(p => p.ProjectId == projectId && p.UserId == userId && p.Permission == permission)
@@ -63,7 +62,7 @@ public class AccessService
         return grantedOverride ?? defaultGranted;
     }
 
-    // Ma trận quyền đầy đủ của một thành viên: quyền mặc định theo vai trò kèm ghi đè của chính thành viên đó.
+    // Quyền của một thành viên
     public async Task<IReadOnlyDictionary<string, bool>> GetEffectivePermissionsAsync(
         Guid projectId, Guid userId, string role, CancellationToken ct = default)
     {
@@ -77,12 +76,12 @@ public class AccessService
         foreach (var key in defaults) result[key] = true;
         foreach (var (key, granted) in overrides) result[key] = granted;
 
-        // Quyền nền tảng luôn bật.
+        // Quyền luôn bật
         foreach (var key in ProjectPermissions.AlwaysGranted) result[key] = true;
         return result;
     }
 
-    // Ma trận phân quyền của cả dự án: mỗi thành viên một hàng quyền.
+    // Ma trận phân quyền của dự án
     public async Task<IReadOnlyList<ProjectPermissionMatrixRow>> GetMatrixAsync(
         Guid projectId, CancellationToken ct = default)
     {
@@ -142,7 +141,7 @@ public class AccessService
         => await _db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == userId, ct);
 }
 
-// Một hàng của bảng phân quyền: thành viên và trạng thái từng quyền.
+// Hàng của bảng phân quyền
 public record ProjectPermissionMatrixRow(
     Guid UserId, string FullName, string Email, string Role, IReadOnlyList<ProjectPermissionCell> Permissions);
 

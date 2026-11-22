@@ -7,7 +7,7 @@ import { useToast } from './ToastProvider.jsx';
 import { formatDateTime } from '../lib/constants.mjs';
 import { describeAgent } from '../lib/ui.mjs';
 
-// Tab "Bảo mật" trong trang tài khoản: đổi mật khẩu và quản lý các phiên đăng nhập.
+// Tab bảo mật
 export default function SecurityPanel() {
   const { push } = useToast();
   const [form, setForm] = useState({ current: '', next: '', confirm: '' });

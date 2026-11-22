@@ -4,8 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 
-// Bảng lệnh (Ctrl/⌘+K): chuyển trang, mở dự án, tạo công việc trong một dự án.
-// Bỏ dấu tiếng Việt khi so khớp để gõ "viec cua toi" vẫn ra "Việc của tôi".
+// Bảng lệnh (Ctrl/⌘+K)
 function fold(text) {
   return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 }

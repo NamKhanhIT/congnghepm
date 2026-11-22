@@ -1,6 +1,6 @@
 namespace QuanLyDuAn.Api.Models;
 
-// Nhật ký kiểm toán: ai làm gì, với đối tượng nào, khi nào, từ đâu.
+// Nhật ký kiểm toán
 public class AuditLog
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -15,12 +15,11 @@ public class AuditLog
     public Guid? ProjectId { get; set; }
     public string? Ip { get; set; }
     public string? UserAgent { get; set; }
-    // JSON (jsonb) — giá trị trước/sau, lý do...
     public string Metadata { get; set; } = "{}";
     public string Result { get; set; } = "success";
 }
 
-// Thông báo toàn hệ thống: banner đầu trang và/hoặc chuông thông báo.
+// Thông báo hệ thống
 public class SystemAnnouncement
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -39,7 +38,7 @@ public class SystemAnnouncement
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-// Cấu hình hệ thống dạng khoá / giá trị JSON.
+// Cấu hình hệ thống
 public class SystemSetting
 {
     public string Key { get; set; } = string.Empty;

@@ -3,7 +3,7 @@ export { toStyle } from './style.mjs';
 export { DesignSelect } from './select.mjs';
 export { DateField,DateTimeField,TimeField } from './date-fields.mjs';
 
-/** React base for the approved design's component methods. */
+/* Logic dùng chung cho component */
 export class DCLogic extends React.Component {
   renderVals() {
     return this.props;

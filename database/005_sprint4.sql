@@ -1,13 +1,5 @@
--- =====================================================================
--- 005_sprint4.sql — Sprint 4: Hỗ trợ thực hiện công việc
---
--- Bổ sung:
---   * reminder_deliveries: sổ ghi các lần đã gửi nhắc việc để KHÔNG gửi trùng
---     (gần hạn, quá hạn, nhắc theo chu kỳ). UNIQUE(task, user, kind, slot_key).
---   * user_settings: tuỳ chọn nhắc gần hạn / quá hạn tự động.
---
--- Chạy SAU 001, 002, 004. Script idempotent, chạy lại an toàn.
--- =====================================================================
+-- 005: Sprint 4 — nhắc việc & deadline
+-- Chạy sau 001, 002, 004, chạy lại được
 
 BEGIN;
 
@@ -36,9 +28,8 @@ BEGIN
     END IF;
 END $$;
 
--- Cho phép chu kỳ nhắc 15 phút (đã có CHECK 15..10080 từ 002, không cần đổi).
 
 COMMIT;
 
--- Nếu ứng dụng dùng role qlda_app, cấp quyền cho bảng mới (chạy bằng superuser):
+-- Cấp quyền cho qlda_app (chạy bằng superuser)
 -- GRANT SELECT, INSERT, UPDATE, DELETE ON reminder_deliveries TO qlda_app;

@@ -1,7 +1,6 @@
 'use client';
 
-// Tổng quan: một điểm nhấn (khối "Hôm nay"), ít khung, mỗi danh sách có sẵn hành động.
-// Đặc tả: docs/redesign/HANDOFF.md mục 6 và docs/redesign/canvas/TongQuan.dc.html.
+// Tổng quan
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +24,7 @@ const TABS = [
   { key: 'week', label: '7 ngày tới' },
   { key: 'all', label: 'Tất cả' },
 ];
-// Nút hành động theo trạng thái: nhãn nút, động từ trong thông báo, trạng thái đích.
+// Hành động theo trạng thái
 const ACTION = {
   todo: { label: 'Bắt đầu', verb: 'bắt đầu', next: 'doing' },
   doing: { label: 'Gửi duyệt', verb: 'gửi duyệt', next: 'review' },
@@ -84,7 +83,7 @@ export default function OverviewPage() {
     load();
   }, [user, sessionLoading, load, router]);
 
-  // Thay nút "Tải lại": tự tải lại khi quay lại cửa sổ.
+  // Tự tải lại khi quay lại cửa sổ
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible' && loadedOnce.current) load(); };
     document.addEventListener('visibilitychange', onVisible);
@@ -96,7 +95,7 @@ export default function OverviewPage() {
   const roleOf = useCallback((projectId) => projects.find((p) => p.id === projectId)?.role, [projects]);
   const isManager = projects.some((p) => p.role === 'manager');
 
-  // Sprint trọng tâm: ưu tiên dự án mình là trưởng, rồi sprint kết thúc sớm nhất.
+  // Chọn sprint trọng tâm
   const focus = useMemo(() => {
     if (!sprints.length) return null;
     const ending = [...sprints].sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)));
@@ -104,8 +103,7 @@ export default function OverviewPage() {
   }, [sprints, roleOf]);
   const otherSprints = sprints.filter((s) => s.id !== focus?.id);
 
-  // Đổi sprint trọng tâm thì về trạng thái "đang tải" (khung xương), không hiện nhầm
-  // "Sprint chưa có công việc." trong lúc chờ. Tải lại cùng sprint thì giữ dữ liệu cũ.
+  // Đổi sprint thì hiện trạng thái đang tải
   const shownFocus = useRef(null);
   useEffect(() => {
     if (!focus) return;
@@ -129,7 +127,7 @@ export default function OverviewPage() {
   }, [open]);
   const next = useMemo(() => pickNextTask(open), [open]);
 
-  // Tab mặc định: tab đã chọn lần trước, nếu chưa có thì tab đầu tiên có việc.
+  // Tab mặc định
   useEffect(() => {
     if (tab || !loadedOnce.current) return;
     const saved = readPref('ov.tab', null);
@@ -137,12 +135,12 @@ export default function OverviewPage() {
   }, [buckets, tab]);
   const pickTab = (key) => { setTab(key); writePref('ov.tab', key); };
 
-  // ---- hành động trên việc (dùng chung cho "Nên làm trước", "Việc của tôi", "Chờ bạn duyệt") ----
+  // Hành động trên việc
   const changeStatus = async (task, target, verb, code) => {
     setBusy(task.id);
     setReturning(null);
     try {
-      // Hàng chờ duyệt không có version: đọc lại công việc trước khi đổi trạng thái.
+      // Đọc lại công việc trước khi đổi trạng thái
       const version = task.version ?? (await api.get(`/tasks/${task.id}`))?.version;
       setMine((list) => list.map((t) => (t.id === task.id ? { ...t, status: target } : t)));
       if (task.status === 'review') setQueue((list) => list.filter((q) => q.id !== task.id));
@@ -173,7 +171,7 @@ export default function OverviewPage() {
     return Boolean(action && allowedTransitions(task.status, roleOf(task.projectId) === 'manager').includes(action.next));
   };
 
-  // ---------------- trạng thái tải / lỗi ----------------
+  // Trạng thái tải / lỗi
   if (sessionLoading || (loadingData && !data)) {
     return (
       <Shell crumbs={[]} createVariant="secondary">
@@ -222,7 +220,7 @@ export default function OverviewPage() {
       <div className="ov2">
         {error ? <div className="banner banner-e"><Icon name="warn" /> <span className="grow">{error}</span><button className="btn btn-sm" onClick={load}>Thử lại</button></div> : null}
 
-        {/* ---------------- Khối "Hôm nay" ---------------- */}
+        {/* Hôm nay */}
         <section aria-label="Hôm nay" className={`ov2-hero${noProjects ? ' solo' : ''}`}>
           <div className="ov2-today">
             <div>
@@ -286,7 +284,7 @@ export default function OverviewPage() {
         {noProjects ? null : (
           <div className="ov2-grid">
             <div className="ov2-main">
-              {/* ---------------- Việc của tôi ---------------- */}
+              {/* Việc của tôi */}
               <section className="ov2-card" aria-labelledby="ov2-mine">
                 <div className="ov2-card-h">
                   <h2 id="ov2-mine">Việc của tôi</h2>
@@ -331,7 +329,7 @@ export default function OverviewPage() {
                 <Link className="ov2-foot" href={tab && tab !== 'all' ? `/viec-cua-toi?due=${tab}` : '/viec-cua-toi'}>Mở danh sách đầy đủ</Link>
               </section>
 
-              {/* ---------------- Dự án của tôi ---------------- */}
+              {/* Dự án của tôi */}
               <section className="ov2-card" aria-labelledby="ov2-proj">
                 <div className="ov2-card-h">
                   <h2 id="ov2-proj">Dự án của tôi</h2>
@@ -360,7 +358,7 @@ export default function OverviewPage() {
             </div>
 
             <div className="ov2-side">
-              {/* ---------------- Chờ bạn duyệt ---------------- */}
+              {/* Chờ bạn duyệt */}
               {showQueue ? (
                 <section className={`ov2-card${returning ? ' has-pop' : ''}`} aria-labelledby="ov2-queue">
                   <div className="ov2-card-h">
@@ -401,7 +399,7 @@ export default function OverviewPage() {
                 </section>
               ) : null}
 
-              {/* ---------------- Hoạt động gần đây (không khung) ---------------- */}
+              {/* Hoạt động gần đây */}
               <section className="ov2-feed" aria-labelledby="ov2-act">
                 <h2 id="ov2-act">Hoạt động gần đây</h2>
                 {activity.length === 0 ? <p className="ov2-empty flat">Chưa có hoạt động nào trong các dự án của bạn.</p> : (
@@ -426,7 +424,7 @@ export default function OverviewPage() {
   );
 }
 
-// Cột phải khối Hôm nay — "Nhịp sprint".
+// Nhịp sprint
 function SprintPulse({ focus, others, tasks, isLead, leadProject }) {
   if (!focus) {
     return (
@@ -437,7 +435,7 @@ function SprintPulse({ focus, others, tasks, isLead, leadProject }) {
     );
   }
 
-  // Tính trên tập việc của sprint khi đã tải; trước đó dùng số liệu của /overview.
+  // Số liệu sprint
   const items = tasks ?? [];
   const total = tasks ? items.length : focus.totalTasks;
   const done = tasks ? items.filter((t) => t.status === 'done').length : focus.doneTasks;

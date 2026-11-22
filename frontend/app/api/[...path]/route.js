@@ -1,5 +1,4 @@
-// Proxy mọi request /api/* tới backend ASP.NET Core.
-// Giữ nguyên cookie (phiên HttpOnly) và header CSRF; trả lại Set-Cookie cho trình duyệt.
+// Proxy /api/* tới backend
 const backend = process.env.BACKEND_URL || 'http://localhost:5052';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +18,7 @@ async function proxy(request, context) {
     ? await request.arrayBuffer()
     : undefined;
 
-  // Giữ nguyên query string (?page=, ?download=1, ?v=...) khi chuyển tiếp.
+  // Giữ query string
   const search = new URL(request.url).search;
 
   try {
@@ -33,7 +32,7 @@ async function proxy(request, context) {
     });
 
     const outgoing = new Headers({ 'Cache-Control': 'no-store' });
-    // Header của tệp tải về (tên tệp, inline/attachment, chính sách an toàn) phải đi qua proxy.
+    // Chuyển header của tệp
     const passHeaders = [
       'content-type', 'etag', 'x-content-type-options', 'content-disposition', 'content-length',
       'content-security-policy', 'cross-origin-resource-policy',
@@ -41,7 +40,7 @@ async function proxy(request, context) {
     for (const name of passHeaders) {
       if (reply.headers.has(name)) outgoing.set(name, reply.headers.get(name));
     }
-    // Có thể có nhiều Set-Cookie: chuyển từng cái, không gộp.
+    // Chuyển từng Set-Cookie
     const cookies = typeof reply.headers.getSetCookie === 'function'
       ? reply.headers.getSetCookie()
       : [reply.headers.get('set-cookie')].filter(Boolean);

@@ -1,7 +1,5 @@
 ﻿$ErrorActionPreference = "Stop"
-# Tao du lieu mau cho prototype: 1 khong gian lam viec, 2 du an, nhieu task,
-# 1 sprint da ket thuc va 1 sprint dang chay.
-# Script idempotent: chay lai nhieu lan van khong tao trung du lieu.
+# Tạo dữ liệu mẫu qua API, chạy lại được
 $base = "http://localhost:5052"
 $script:csrf = $null
 $script:session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
@@ -34,7 +32,7 @@ $me = Json (Api "GET" "/api/auth/me")
 $userId = $me.user.id
 Write-Host "dang nhap: $($me.user.email)"
 
-# --- khong gian lam viec (dung lai neu da co) ---
+# Không gian làm việc
 $wsName = "Nhom CNPM - K19"
 $wsId = $null
 foreach ($ws in @(Json (Api "GET" "/api/workspaces"))) {
@@ -47,7 +45,7 @@ if (-not $wsId) {
   Write-Host "dung lai khong gian lam viec: $wsId"
 }
 
-# --- thanh vien mau ---
+# Thành viên mẫu
 $members = @(
   @{ email="nguyen.van.a@cnpm.vn"; name="Nguyen Van A" },
   @{ email="tran.thi.b@cnpm.vn"; name="Tran Thi B" },
@@ -64,11 +62,11 @@ foreach ($m in $members) {
   Api "POST" "/api/workspaces/$wsId/members" @{ email=$m.email; role="member" } | Out-Null
 }
 
-# Đăng nhập lại tài khoản chủ: vòng lặp trên đã đổi cookie phiên sang tài khoản thành viên.
+# Đăng nhập lại tài khoản chủ
 $r = Api "POST" "/api/auth/login" @{ email=$email; password=$passw }
 $script:csrf = (Json $r).csrfToken
 
-# --- du an ---
+# Dự án
 $rawProjects = (Api "GET" "/api/projects").Content
 $projectJson = $rawProjects | ConvertFrom-Json
 $p1 = $null; $p2 = $null
@@ -90,7 +88,7 @@ foreach ($mid in $memberIds) {
 Api "POST" "/api/projects/$p1/members" @{ userId=$memberIds[0]; role="manager" } | Out-Null
 Api "POST" "/api/projects/$p2/members" @{ userId=$memberIds[0]; role="member" } | Out-Null
 
-# --- task ---
+# Task
 $now = Get-Date
 $existing = @(Json (Api "GET" "/api/projects/$p1/tasks?pageSize=100")).items
 if ($existing.Count -eq 0) {
@@ -127,7 +125,7 @@ if ($existing2.Count -eq 0) {
   }
 }
 
-# --- chuyen trang thai theo chuoi hop le ---
+# Chuyển trạng thái
 function SetStatus($taskId, $target) {
   $guard = 0
   while ($guard -lt 5) {
@@ -147,7 +145,7 @@ foreach ($idx in ($statusMap.Keys | Sort-Object)) {
   SetStatus $taskIds[$idx] $statusMap[$idx]
 }
 
-# --- sprint ---
+# Sprint
 $today = $now.Date
 $sprints = @(Json (Api "GET" "/api/projects/$p1/sprints"))
 $s1 = ($sprints | Where-Object { $_.name -eq "Sprint 1" } | Select-Object -First 1).id

@@ -1,7 +1,6 @@
 'use client';
 
-// Tab "Tổng quan" và "Báo cáo" của dự án — dựng hoàn toàn từ dữ liệu đã tải
-// (công việc, thành viên, sprint), nên không cần API mới ngoài feed hoạt động.
+// Tổng quan và báo cáo dự án
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
@@ -33,7 +32,7 @@ function workload(tasks, members) {
   }).sort((a, b) => b.open - a.open);
 }
 
-// Dữ liệu burndown: số việc chưa xong ở cuối mỗi ngày của sprint (theo completedAt).
+// Dữ liệu burndown
 export function burndownSeries(sprint, tasks) {
   if (!sprint) return null;
   const items = tasks.filter((t) => t.sprintId === sprint.id);
@@ -85,10 +84,7 @@ export function Burndown({ series, height = 180, compact = false }) {
   );
 }
 
-/**
- * Burndown thu nhỏ cho khối "Nhịp sprint" ở Tổng quan (viewBox 320×104).
- * series: kết quả burndownSeries; pace: kết quả sprintPace (lib/ui.mjs) tính trên cùng tập việc.
- */
+// Biểu đồ burndown nhỏ
 export function SprintPulseChart({ sprint, series, pace }) {
   if (!series) return <div className="skel" style={{ height: 104 }} aria-hidden="true" />;
   if (series.total === 0) return <p className="pulse-empty">Sprint chưa có công việc.</p>;
@@ -96,7 +92,7 @@ export function SprintPulseChart({ sprint, series, pace }) {
   const { N, d, leftAtEnd } = pace;
   const x = (day) => (day / N) * W;
   const y = (v) => base - (v / Math.max(1, series.total)) * (base - top);
-  // Điểm ngày 0 = toàn bộ việc; ngày k = số việc còn lại cuối ngày thứ k.
+  // Số việc còn lại theo ngày
   const pts = [{ day: 0, remaining: series.total }, ...series.points.map((p) => ({ day: p.day + 1, remaining: p.remaining }))]
     .filter((p) => p.day <= d);
   const now = pts[pts.length - 1];

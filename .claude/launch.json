@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "C:/Users/ADMIN/.dotnet/dotnet.exe",
+      "runtimeArgs": ["run", "--project", "backend"],
+      "env": { "App__PublicOrigins__2": "http://localhost:3100" },
+      "port": 5052
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "3100"],
+      "port": 3100
+    }
+  ]
+}

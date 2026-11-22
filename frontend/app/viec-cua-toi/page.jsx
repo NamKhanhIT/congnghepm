@@ -14,7 +14,7 @@ import { DUE_BUCKETS, dueBucket, dueText, relativeTime } from '../../lib/ui.mjs'
 
 const STATUS_FILTERS = [{ value: 'open', label: 'Đang mở' }, ...TASK_STATUSES, { value: 'all', label: 'Tất cả' }];
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
-// ?due= từ Tổng quan: đặt sẵn bộ lọc nhóm hạn.
+// Lọc theo ?due=
 const DUE_FILTERS = { late: 'Trễ hạn', today: 'Hôm nay', week: '7 ngày tới' };
 
 export default function MyTasksPage() {

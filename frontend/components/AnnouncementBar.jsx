@@ -8,15 +8,14 @@ import { vnDate, vnTime } from '../lib/ui.mjs';
 const KEY = 'qlda.dismissed-announcements';
 const ICON = { info: 'info', warning: 'warn', maintenance: 'gear', critical: 'shield-warn' };
 const LABEL = { info: 'Thông báo', warning: 'Cảnh báo', maintenance: 'Bảo trì', critical: 'Khẩn' };
-// Loại nhẹ (info, bảo trì) được phép hiện thành một dòng chữ trong topbar.
+// Loại hiện dạng một dòng
 const QUIET = new Set(['info', 'maintenance']);
 
 function readDismissed() {
   try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
 }
 
-// Shell có thể dựng hai AnnouncementBar cùng lúc (banner + dòng trong topbar):
-// dùng chung một lần tải trong vài giây để không gọi API hai lần.
+// Dùng chung một lần tải
 let cache = null;
 function loadActive() {
   if (cache && Date.now() - cache.at < 5000) return cache.promise;
@@ -27,12 +26,7 @@ function loadActive() {
   return promise;
 }
 
-/**
- * Thông báo hệ thống do quản trị viên đăng.
- * mode: 'all' — mọi loại dạng banner (trang có breadcrumb);
- *       'severe' — chỉ cảnh báo/khẩn dạng banner (trang không breadcrumb);
- *       'inline' — chỉ info/bảo trì, một dòng chữ đặt trong topbar.
- */
+// Thông báo hệ thống (mode: all | severe | inline)
 export default function AnnouncementBar({ preview = null, mode = 'all' }) {
   const [items, setItems] = useState(preview ? [preview] : []);
   const [dismissed, setDismissed] = useState([]);
@@ -56,7 +50,7 @@ export default function AnnouncementBar({ preview = null, mode = 'all' }) {
     const next = [...dismissed, id];
     setDismissed(next);
     try { localStorage.setItem(KEY, JSON.stringify(next.slice(-50))); } catch { /* bỏ qua */ }
-    // Báo cho bản còn lại (banner/inline) cùng ẩn.
+    // Ẩn cả bản còn lại
     try { window.dispatchEvent(new Event('qlda:annc')); } catch { /* bỏ qua */ }
   };
 

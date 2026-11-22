@@ -1,6 +1,6 @@
 namespace QuanLyDuAn.Api.Services;
 
-// Danh mục quyền chi tiết trong một dự án. Mỗi quyền thuộc một nhóm (module) và có mô tả để hiển thị trong bảng...
+// Danh mục quyền dự án
 public static class ProjectPermissions
 {
     public sealed record Definition(
@@ -11,7 +11,7 @@ public static class ProjectPermissions
         bool DefaultForManager,
         bool DefaultForMember);
 
-    // Nhóm quyền theo module, thứ tự hiển thị trong bảng phân quyền.
+    // Nhóm quyền
     public static readonly string[] Groups =
     [
         "Tổng quan dự án",
@@ -26,7 +26,7 @@ public static class ProjectPermissions
 
     public static readonly IReadOnlyList<Definition> All =
     [
-        // --- Tổng quan dự án ---
+        // Tổng quan dự án
         new("project.view", "Tổng quan dự án", "Xem dự án",
             "Xem thông tin, mô tả và mã của dự án.", true, true),
         new("project.viewStats", "Tổng quan dự án", "Xem thống kê",
@@ -36,7 +36,7 @@ public static class ProjectPermissions
         new("project.rename", "Tổng quan dự án", "Đổi tên dự án",
             "Đổi tên và mô tả của dự án.", true, false),
 
-        // --- Công việc ---
+        // Công việc
         new("task.view", "Công việc", "Xem công việc",
             "Xem danh sách và chi tiết công việc trong dự án.", true, true),
         new("task.create", "Công việc", "Tạo công việc",
@@ -58,7 +58,7 @@ public static class ProjectPermissions
         new("task.sprint", "Công việc", "Gán vào Sprint",
             "Chọn công việc đưa vào hoặc gỡ khỏi Sprint.", true, false),
 
-        // --- Thành viên & phân quyền ---
+        // Thành viên & phân quyền
         new("member.view", "Thành viên & phân quyền", "Xem thành viên",
             "Xem danh sách thành viên và vai trò của họ.", true, true),
         new("member.invite", "Thành viên & phân quyền", "Mời thành viên",
@@ -72,7 +72,7 @@ public static class ProjectPermissions
         new("member.managePermissions", "Thành viên & phân quyền", "Phân quyền",
             "Tự do bật/tắt từng quyền cho từng thành viên.", true, false),
 
-        // --- Sprint ---
+        // Sprint
         new("sprint.view", "Sprint", "Xem Sprint",
             "Xem danh sách Sprint và tiến độ từng Sprint.", true, true),
         new("sprint.create", "Sprint", "Tạo Sprint",
@@ -86,7 +86,7 @@ public static class ProjectPermissions
         new("sprint.assign", "Sprint", "Gán công việc vào Sprint",
             "Đưa công việc vào hoặc gỡ khỏi Sprint.", true, false),
 
-        // --- GitHub ---
+        // GitHub
         new("github.view", "GitHub", "Xem kết nối GitHub",
             "Xem repository đã liên kết và lịch sử commit.", true, true),
         new("github.connect", "GitHub", "Kết nối / ngắt kết nối",
@@ -94,7 +94,7 @@ public static class ProjectPermissions
         new("github.linkCommit", "GitHub", "Liên kết commit",
             "Gắn commit vào công việc thủ công.", true, true),
 
-        // --- Minh chứng & tệp ---
+        // Minh chứng & tệp
         new("attachment.view", "Minh chứng & tệp", "Xem minh chứng",
             "Xem và tải minh chứng đính kèm của công việc.", true, true),
         new("attachment.upload", "Minh chứng & tệp", "Tải minh chứng lên",
@@ -104,13 +104,13 @@ public static class ProjectPermissions
         new("reminder.manage", "Minh chứng & tệp", "Đặt nhắc việc",
             "Bật/tắt và điều chỉnh nhắc việc liên tục cho công việc của mình.", true, true),
 
-        // --- Không gian làm việc ---
+        // Không gian làm việc
         new("workspace.moveProject", "Không gian làm việc", "Chuyển dự án",
             "Di dời dự án sang không gian làm việc khác.", true, false),
         new("workspace.createProject", "Không gian làm việc", "Tạo dự án",
             "Tạo dự án mới trong không gian làm việc.", true, false),
 
-        // --- Cài đặt dự án ---
+        // Cài đặt dự án
         new("project.update", "Cài đặt dự án", "Sửa dự án",
             "Sửa thông tin dự án (tên, mô tả).", true, false),
         new("project.delete", "Cài đặt dự án", "Xoá dự án",
@@ -129,7 +129,7 @@ public static class ProjectPermissions
     public static Definition? Find(string key)
         => Index.TryGetValue(key, out var definition) ? definition : null;
 
-    // Danh sách quyền mặc định theo vai trò trong dự án.
+    // Quyền mặc định theo vai trò
     public static IReadOnlyList<string> DefaultsFor(string role)
     {
         var isManager = role == "manager";
@@ -139,7 +139,7 @@ public static class ProjectPermissions
             .ToList();
     }
 
-    // Quyền mà mọi thành viên đều có, không thể tắt (để không tự khoá mình ra khỏi dự án).
+    // Quyền luôn có
     public static readonly string[] AlwaysGranted =
     [
         "project.view",

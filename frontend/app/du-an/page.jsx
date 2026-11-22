@@ -52,7 +52,7 @@ export default function ProjectsPage() {
       api.get('/me/nav').then(setNav).catch(() => {});
       setWorkspaceId((current) => (list.some((ws) => ws.id === current) ? current : list[0]?.id ?? ''));
 
-      // Cac du an ban la truong, co the dua sang khong gian moi ngay khi tao.
+      // Dự án có thể chuyển sang không gian mới
       const movable = projects.filter((row) => row.role === 'manager');
       setOwnedProjects(movable);
       setPicked((current) => {

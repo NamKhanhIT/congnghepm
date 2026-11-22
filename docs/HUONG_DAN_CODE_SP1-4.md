@@ -3,6 +3,9 @@
 Tài liệu này dành cho thành viên nhóm khi đọc code, sửa lỗi hoặc chuẩn bị bảo vệ đồ án. Nội dung đi từ **kiến trúc tổng**, sang **vòng đời một request**, rồi tới **từng Sprint**: có tính năng gì, nằm ở file nào, hàm chính làm gì và kiểm thử ra sao.
 
 > Đặc tả chi tiết của Sprint 4 nằm ở [`docs/sprint4/SPEC_SPRINT4.md`](sprint4/SPEC_SPRINT4.md).
+> Giải thích riêng phần frontend (trang, component, `lib/`, CSS): [`docs/HUONG_DAN_FRONTEND.md`](HUONG_DAN_FRONTEND.md).
+
+**Quy ước comment trong code:** mỗi comment chỉ một dòng ngắn, gọi tên việc mà đoạn code làm (ví dụ `// Gửi lời mời`, `// Xoá avatar`, `/* Minh chứng */`). Không giải thích dài trong code, không dùng đường kẻ trang trí `// ====`. Lý do thiết kế và quy tắc nghiệp vụ ghi trong tài liệu `docs/`.
 
 ---
 

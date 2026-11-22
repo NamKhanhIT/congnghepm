@@ -20,10 +20,10 @@ builder.Services.AddScoped<SystemSettingsService>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddHttpContextAccessor();
 
-// Nhắc việc liên tục được quét bởi tiến trình nền mỗi phút.
+// Quét nhắc việc mỗi phút
 builder.Services.AddHostedService<ReminderScheduler>();
 
-// Cấu hình lưu trữ tệp minh chứng.
+// Lưu trữ tệp
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
 
 var app = builder.Build();
@@ -48,7 +48,7 @@ app.Use(async (context, next) =>
             return;
         }
 
-        // Tài khoản được cấp mật khẩu tạm phải đổi mật khẩu trước khi dùng các chức năng khác.
+        // Bắt buộc đổi mật khẩu tạm
         if (!isPublic && context.User.MustChangePassword()
             && !path.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase))
         {
@@ -56,7 +56,7 @@ app.Use(async (context, next) =>
             return;
         }
 
-        // Khu quản trị: phải là admin hệ thống VÀ đã nhập lại mật khẩu (chế độ quản trị còn hạn).
+        // Khu quản trị
         if (path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase))
         {
             if (!context.User.IsSystemAdmin())
@@ -73,13 +73,13 @@ app.Use(async (context, next) =>
 
         if (IsWriteMethod(context.Request.Method))
         {
-            // Kiểm tra Origin cho mọi request ghi từ trình duyệt, kể cả đăng nhập/đăng ký.
+            // Kiểm tra Origin
             if (!HasSameOrigin(context.Request))
             {
                 await ApiResults.ErrorAsync(context, 403, "ORIGIN_MISMATCH", "Yêu cầu đến từ nguồn khác không được phép.");
                 return;
             }
-            // Webhook GitHub không dùng phiên nên không có CSRF token.
+            // Kiểm tra CSRF
             if (!isPublic)
             {
                 var csrfHash = context.User.CsrfHash();
@@ -111,7 +111,7 @@ app.Run();
 static bool IsWriteMethod(string method) =>
     method is "POST" or "PUT" or "PATCH" or "DELETE";
 
-// Origin phải khớp với host của request, hoặc request không kèm Origin (client không phải trình duyệt).
+// Kiểm tra Origin
 static bool HasSameOrigin(HttpRequest request)
 {
     var origin = request.Headers.Origin.FirstOrDefault();

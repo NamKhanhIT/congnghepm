@@ -1,9 +1,6 @@
 'use client';
 
-/**
- * Logo QLDA: ba cột sprint cao dần (việc dồn về "Hoàn thành"), cột cuối có vạch chốt.
- * Màu phẳng đất nung, không gradient — vẽ bằng SVG để sắc nét ở mọi kích thước.
- */
+// Logo QLDA
 export default function Logo({ size = 32, title = 'Hệ thống quản lý dự án', className = '', tone = 'accent' }) {
   const bg = tone === 'light' ? '#FFFFFF' : '#C93C12';
   const fg = tone === 'light' ? '#C93C12' : '#FFFFFF';

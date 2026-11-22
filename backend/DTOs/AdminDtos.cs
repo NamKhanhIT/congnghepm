@@ -1,6 +1,6 @@
 namespace QuanLyDuAn.Api.DTOs;
 
-// ---------- Quản trị hệ thống ----------
+// Quản trị hệ thống
 
 public record AdminUserRowDto(
     Guid Id, string FullName, string Email, string? Phone, string? AvatarUrl,

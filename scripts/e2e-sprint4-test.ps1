@@ -1,9 +1,5 @@
 $ErrorActionPreference = "Stop"
-# Kiem thu Sprint 4: nhac viec & deadline (gan han / qua han / chu ky, khong gui trung),
-# minh chung & tep (whitelist, magic bytes, gioi han, quyen, header an toan),
-# ho so & cai dat (avatar, tuy chon nhac).
-# Yeu cau: backend chay o moi truong Development (de co POST /api/dev/reminders/tick)
-# va da chay database/005_sprint4.sql.
+# Kiểm thử Sprint 4 (cần backend Development và 005_sprint4.sql)
 $base = "http://localhost:5052"
 $pass = 0; $fail = 0
 function Check($name, $cond, $extra) {
@@ -44,7 +40,7 @@ function SwitchTo($email, $passw) {
 }
 function B64($text) { return [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($text)) }
 function Tick() { return Api "POST" "/api/dev/reminders/tick" @{} }
-# So thong bao cua nguoi dang dang nhap theo loai va cong viec dich.
+# Đếm thông báo theo loại và công việc
 function CountNotif($kind, $taskId) {
   $r = Api "GET" "/api/notifications?pageSize=100"
   return @((Json $r).items | Where-Object { $_.kind -eq $kind -and $_.targetId -eq $taskId }).Count
@@ -55,7 +51,7 @@ $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $passw = "Str0ng!Passw0rd"
 $png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
-# ============ 0. chuan bi: chu du an, thanh vien, nguoi ngoai ============
+# 0. Chuẩn bị tài khoản và dự án
 $ownerEmail = "s4o_$stamp@example.com"
 $memberEmail = "s4m_$stamp@example.com"
 $outsiderEmail = "s4x_$stamp@example.com"
@@ -80,14 +76,14 @@ Check "them thanh vien du an" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $
 $r = Tick
 Check "endpoint dev tick san sang (Development)" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 
-# ============ 1. chinh sach tep ============
+# 1. Chính sách tệp
 $r = Api "GET" "/api/attachments/policy"
 $policy = Json $r
 Check "GET policy 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 Check "policy 10 MB / tep" ($policy.maxFileBytes -eq 10485760) "max=$($policy.maxFileBytes)"
 Check "policy khong cho svg" (-not ($policy.allowedExtensions -contains ".svg")) "ext=$($policy.allowedExtensions -join ',')"
 
-# ============ 2. minh chung: loai tep & gioi han ============
+# 2. Loại tệp và giới hạn
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S4 Evidence"; description="x"; priority="medium"; assigneeId=$memberId }
 $evTaskId = (Json $r).id
 Check "create task minh chung" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
@@ -114,7 +110,7 @@ $r = Api "POST" "/api/tasks/$evTaskId/attachments" @{ fileName="lon.txt"; conten
 Check "chan tep > 10 MB 400" ($r.StatusCode -eq 400 -and $script:lastError -match "FILE_TOO_LARGE") "status=$($r.StatusCode) $($script:lastError)"
 $big = $null
 
-# ============ 3. tai ve: header an toan ============
+# 3. Header khi tải về
 $r = Api "GET" "/api/tasks/$evTaskId/attachments/$($ownerAtt.id)?download=1"
 Check "download 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 Check "header nosniff" ($r.Headers["X-Content-Type-Options"] -eq "nosniff") "h=$($r.Headers['X-Content-Type-Options'])"
@@ -122,7 +118,7 @@ Check "download=1 la attachment" ("$($r.Headers['Content-Disposition'])" -match 
 $r = Api "GET" "/api/tasks/$evTaskId/attachments/$($ownerAtt.id)"
 Check "anh mo inline" ("$($r.Headers['Content-Disposition'])" -match "inline") "cd=$($r.Headers['Content-Disposition'])"
 
-# ============ 4. quyen truy cap tep ============
+# 4. Quyền truy cập tệp
 SwitchTo $outsiderEmail $passw | Out-Null
 $r = Api "GET" "/api/tasks/$evTaskId/attachments"
 Check "nguoi ngoai khong xem duoc danh sach" ($r.StatusCode -in 403, 404) "status=$($r.StatusCode)"
@@ -146,7 +142,7 @@ Check "thanh vien khong xoa duoc tep cua nguoi khac 403" ($r.StatusCode -eq 403)
 $r = Api "DELETE" "/api/tasks/$evTaskId/attachments/$($memberAtt.id)"
 Check "thanh vien xoa tep cua minh 204" ($r.StatusCode -eq 204) "status=$($r.StatusCode) $($script:lastError)"
 
-# Cong viec dang cho duyet phai giu it nhat 1 minh chung.
+# Giữ minh chứng cuối khi review
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S4 Review"; description="x"; priority="medium"; assigneeId=$memberId }
 $rvTaskId = (Json $r).id
@@ -160,7 +156,7 @@ Check "chuyen sang review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) 
 $r = Api "DELETE" "/api/tasks/$rvTaskId/attachments/$($onlyAtt.id)"
 Check "khong xoa minh chung cuoi khi review 409" ($r.StatusCode -eq 409 -and $script:lastError -match "EVIDENCE_REQUIRED") "status=$($r.StatusCode) $($script:lastError)"
 
-# Gioi han so tep moi cong viec.
+# Giới hạn số tệp
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S4 Nhieu tep"; description="x"; priority="low" }
 $manyTaskId = (Json $r).id
@@ -173,7 +169,7 @@ Check "tai du $($policy.maxFilesPerTask) tep" ($okCount -eq $policy.maxFilesPerT
 $r = Api "POST" "/api/tasks/$manyTaskId/attachments" @{ fileName="thua.txt"; contentType="text/plain"; contentBase64=(B64 "thua") }
 Check "vuot so tep bi chan 409" ($r.StatusCode -eq 409 -and $script:lastError -match "TOO_MANY_FILES") "status=$($r.StatusCode) $($script:lastError)"
 
-# ============ 5. nhac gan han: gui 1 lan, khong trung ============
+# 5. Nhắc gần hạn
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S4 Sap den han"; description="x"; priority="high"; assigneeId=$memberId; dueAt=(IsoIn 30) }
 $soonTask = Json $r
 Check "create task han +30 phut" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
@@ -183,7 +179,7 @@ Tick | Out-Null
 SwitchTo $memberEmail $passw | Out-Null
 Check "thanh vien nhan dung 1 nhac gan han" ((CountNotif "taskDueSoon" $soonTask.id) -eq 1) "count=$(CountNotif 'taskDueSoon' $soonTask.id)"
 
-# Doi han -> la mot luot nhac moi.
+# Đổi hạn thì nhắc lại
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "PATCH" "/api/tasks/$($soonTask.id)" @{ dueAt=(IsoIn 50); version=$soonTask.version }
 Check "doi han chot 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
@@ -192,7 +188,7 @@ Tick | Out-Null
 SwitchTo $memberEmail $passw | Out-Null
 Check "doi han thi nhac lai dung 1 lan nua" ((CountNotif "taskDueSoon" $soonTask.id) -eq 2) "count=$(CountNotif 'taskDueSoon' $soonTask.id)"
 
-# ============ 6. nhac theo chu ky ============
+# 6. Nhắc theo chu kỳ
 $r = Api "PUT" "/api/tasks/$($soonTask.id)/reminder" @{ enabled=$true; intervalMinutes=15; clearStart=$true }
 Check "bat nhac chu ky 15 phut 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 Tick | Out-Null
@@ -205,7 +201,7 @@ Check "reminder co nextAt" ($null -ne $rem.nextAt) "next=$($rem.nextAt)"
 $r = Api "PUT" "/api/tasks/$($soonTask.id)/reminder" @{ enabled=$true; intervalMinutes=5; clearStart=$true }
 Check "chu ky 5 phut bi tu choi 400" ($r.StatusCode -eq 400) "status=$($r.StatusCode)"
 
-# ============ 7. nhac qua han ============
+# 7. Nhắc quá hạn
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "POST" "/api/projects/$projectId/tasks" @{ title="S4 Qua han"; description="x"; priority="high"; assigneeId=$memberId; dueAt=(IsoIn -120) }
 $lateTask = Json $r
@@ -217,7 +213,7 @@ SwitchTo $memberEmail $passw | Out-Null
 Check "nguoi phu trach nhan 1 nhac qua han" ((CountNotif "taskOverdue" $lateTask.id) -eq 1) "count=$(CountNotif 'taskOverdue' $lateTask.id)"
 Check "task qua han khong nhan nhac gan han" ((CountNotif "taskDueSoon" $lateTask.id) -eq 0) "count=$(CountNotif 'taskDueSoon' $lateTask.id)"
 
-# ============ 8. tuy chon nhac trong cai dat ============
+# 8. Tuỳ chọn nhắc
 $settingsBody = @{ notifyInApp=$true; notifyEmail=$false; notifyReminder=$true; defaultReminderMinutes=120; reminderStartBeforeMinutes=240; quietHoursStart=$null; quietHoursEnd=$null; notifyDueSoon=$true; dueSoonMinutes=1440; notifyOverdue=$false }
 $r = Api "PUT" "/api/profile/settings" $settingsBody
 Check "tat nhac qua han 200" ($r.StatusCode -eq 200 -and (Json $r).notifyOverdue -eq $false) "status=$($r.StatusCode) $($script:lastError)"
@@ -233,7 +229,7 @@ Tick | Out-Null
 SwitchTo $memberEmail $passw | Out-Null
 Check "da tat nhac qua han thi khong nhan" ((CountNotif "taskOverdue" $lateTask2.id) -eq 0) "count=$(CountNotif 'taskOverdue' $lateTask2.id)"
 
-# ============ 9. ho so: anh dai dien ============
+# 9. Avatar
 $r = Api "POST" "/api/profile/avatar" @{ fileName="a.svg"; contentType="image/svg+xml"; contentBase64=(B64 "<svg onload='alert(1)'/>") }
 Check "avatar svg bi chan 400" ($r.StatusCode -eq 400) "status=$($r.StatusCode)"
 $r = Api "POST" "/api/profile/avatar" @{ fileName="gia.png"; contentType="image/png"; contentBase64=(B64 "khong phai anh") }
@@ -251,11 +247,11 @@ Check "go avatar 200" ($r.StatusCode -eq 200 -and $null -eq (Json $r).avatarUrl)
 $r = Api "GET" "/api/profile/avatar/$memberId"
 Check "avatar da go 404" ($r.StatusCode -eq 404) "status=$($r.StatusCode)"
 
-# ============ 10. don dep: xoa du an ============
+# 10. Xoá dự án
 SwitchTo $ownerEmail $passw | Out-Null
 $r = Api "DELETE" "/api/projects/$projectId" @{ confirmCode="S4P" }
 Check "xoa du an (kem tep, nhac) 204" ($r.StatusCode -eq 204) "status=$($r.StatusCode) $($script:lastError)"
 
-# ============ ket qua ============
+# Kết quả
 Write-Host "KET QUA: $pass pass, $fail fail" -ForegroundColor $(if ($fail -eq 0) { "Green" } else { "Red" })
 if ($fail -gt 0) { exit 1 }

@@ -30,7 +30,7 @@ import {
   TASK_STATUSES,
 } from '../../../lib/constants.mjs';
 
-// Tab ngang trong dự án — đồng bộ với ?tab= trên URL để chia sẻ đường dẫn được.
+// Tab trong dự án
 const VIEWS = [
   { value: 'overview', label: 'Tổng quan', icon: 'squares' },
   { value: 'kanban', label: 'Bảng', icon: 'kanban', param: 'board' },
@@ -50,7 +50,7 @@ export default function ProjectPage({ params }) {
   const { user, loading: sessionLoading } = useSession();
   const { push } = useToast();
 
-  // Next.js 16 truyền params dạng Promise, phải unwrap bằng use() trong client component.
+  // Lấy params
   const { projectId } = use(params);
 
   const [project, setProject] = useState(null);
@@ -65,7 +65,7 @@ export default function ProjectPage({ params }) {
   const [myPerms, setMyPerms] = useState({});
   const [starred, setStarred] = useState(false);
 
-  // Đổi tab và ghi vào URL (?tab=) mà không tải lại trang.
+  // Đổi tab và cập nhật URL
   const setView = useCallback((next) => {
     setViewState(next);
     const params = new URLSearchParams(window.location.search);
@@ -97,7 +97,7 @@ export default function ProjectPage({ params }) {
   const [busy, setBusy] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
-  // Nội dung chỉnh sửa task đang mở trong drawer.
+  // Form sửa task
   const [editForm, setEditForm] = useState(null);
   const [editError, setEditError] = useState('');
 
@@ -115,7 +115,7 @@ export default function ProjectPage({ params }) {
       setTasks(taskRows.items);
       setSprints(sprintRows);
 
-      // Danh sách không gian để chuyển dự án sang nơi khác.
+      // Danh sách không gian
       try {
         const wsRows = await api.get('/workspaces');
         setWorkspaces(Array.isArray(wsRows) ? wsRows : []);
@@ -129,7 +129,7 @@ export default function ProjectPage({ params }) {
         setRepository(null);
       }
 
-      // Quyền hiệu lực của chính mình (vai trò + ghi đè trong ma trận) để ẩn/hiện tab và nút.
+      // Quyền của mình trong dự án
       if (user?.id) {
         try {
           const cells = await api.get(`/projects/${projectId}/permissions/${user.id}`);
@@ -160,8 +160,8 @@ export default function ProjectPage({ params }) {
 
   const openTask = tasks.find((item) => item.id === openTaskId) ?? null;
 
-  // Mở công việc theo tham số ?task= trong URL (thông báo bấm vào sẽ tới đây).
-  // ?panel=evidence: cuộn tới mục minh chứng trong drawer (Tổng quan gửi tới khi thiếu minh chứng).
+  // Mở task theo ?task=
+  // Cuộn tới minh chứng theo ?panel=evidence
   const evidenceRef = useRef(null);
   const [focusPanel, setFocusPanel] = useState(null);
   useEffect(() => {
@@ -195,16 +195,16 @@ export default function ProjectPage({ params }) {
   const canManage = project?.role === 'manager';
   const can = (key) => canManage || Boolean(myPerms[key]);
 
-  // Minh chứng: mọi thành viên đều đính kèm được, trừ trưởng thì xoá được.
+  // Quyền minh chứng
   const canUploadEvidence = project?.role === 'manager' || project?.role === 'member';
 
-  // Chỉ hiện các lựa chọn đổi trạng thái mà server thực sự cho phép.
+  // Trạng thái có thể chuyển
   const nextStatuses = useMemo(
     () => (openTask ? allowedTransitions(openTask.status, canManage) : []),
     [openTask, canManage],
   );
 
-  // Lọc danh sách công việc theo các tiêu chí của AC US-06.
+  // Lọc công việc
   const filteredTasks = useMemo(() => {
     const keyword = filters.q.trim().toLowerCase();
     return tasks.filter((task) => {
@@ -245,7 +245,7 @@ export default function ProjectPage({ params }) {
     setBusy(true);
     try {
       const body = { title: form.title.trim(), description: form.description.trim() };
-      // Ưu tiên, người phụ trách và hạn chót cần quyền riêng; thành viên thường chỉ gửi tiêu đề và mô tả.
+      // Chỉ trưởng dự án gửi ưu tiên, người phụ trách, hạn chót
       if (canManage) {
         body.priority = form.priority;
         body.assigneeId = form.assigneeId || null;
@@ -405,7 +405,7 @@ export default function ProjectPage({ params }) {
         description: editForm.description.trim(),
         version: openTask.version,
       };
-      // Ưu tiên, người phụ trách và hạn chót chỉ trưởng dự án được sửa.
+      // Chỉ trưởng dự án sửa ưu tiên, người phụ trách, hạn chót
       if (canManage) {
         body.priority = editForm.priority;
         body.assigneeId = editForm.assigneeId || null;
@@ -418,7 +418,7 @@ export default function ProjectPage({ params }) {
       setEditForm(null);
       push('Đã lưu công việc', 'ok');
     } catch (error) {
-      // Giữ nguyên dữ liệu đang nhập khi lỗi, không báo thành công giả.
+      // Giữ dữ liệu khi lỗi
       setEditError(error.message);
     } finally {
       setBusy(false);
@@ -1161,8 +1161,7 @@ export default function ProjectPage({ params }) {
       ) : null}
 
       {openTask ? (
-        // Drawer nằm bên trong lớp phủ .ov giống thiết kế gốc, nên phải chặn sự kiện
-        // để thao tác trong drawer không đóng drawer.
+        // Chặn sự kiện để không đóng drawer
         <div className="ov" onClick={() => setOpenTaskId(null)}>
           <aside className="drawer" role="dialog" aria-modal="true" aria-label="Chi tiết công việc" onClick={(event) => event.stopPropagation()}>
             <div className="drawer-h">

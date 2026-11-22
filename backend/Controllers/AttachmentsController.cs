@@ -61,7 +61,7 @@ public class AttachmentsController : ControllerBase
     }
 
     [HttpPost]
-    // Tải minh chứng.
+    // Tải minh chứng lên
     public async Task<ActionResult<TaskAttachmentDto>> Upload(
         Guid taskId, [FromBody] UploadAttachmentRequest request, CancellationToken ct)
     {
@@ -79,7 +79,7 @@ public class AttachmentsController : ControllerBase
 
         var file = FileStorageService.Validate(request.FileName, bytes);
 
-        // Giới hạn theo công việc.
+        // Giới hạn theo công việc
         var usage = await _db.TaskAttachments.Where(a => a.TaskId == taskId)
             .GroupBy(a => a.TaskId)
             .Select(g => new { Count = g.Count(), Bytes = g.Sum(a => (long)a.SizeBytes) })
@@ -92,7 +92,7 @@ public class AttachmentsController : ControllerBase
         var note = (request.Note ?? string.Empty).Trim();
         if (note.Length > 500) note = note[..500];
 
-        // Tệp nằm trong thư mục theo dự án để dễ dọn dẹp khi xoá dự án.
+        // Lưu tệp theo thư mục dự án
         var relativePath = await _storage.SaveAsync(
             FileStorageService.TaskFolder(task.ProjectId, taskId), file.FileName, new MemoryStream(bytes), ct);
 
@@ -138,7 +138,7 @@ public class AttachmentsController : ControllerBase
     }
 
     [HttpGet("{attachmentId:guid}")]
-    // Tải minh chứng về máy 
+    // Tải minh chứng về máy
     public async Task<IActionResult> Download(Guid taskId, Guid attachmentId, [FromQuery(Name = "download")] string? downloadFlag, CancellationToken ct)
     {
         var download = downloadFlag is "1" || string.Equals(downloadFlag, "true", StringComparison.OrdinalIgnoreCase);

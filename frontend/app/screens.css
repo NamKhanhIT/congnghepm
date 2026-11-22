@@ -1,8 +1,6 @@
-/* ==========================================================================
-   Màn hình: đăng nhập, tổng quan, việc của tôi, dự án, thông báo, quản trị.
-   ========================================================================== */
+/* Các màn hình */
 
-/* ---------------- Đăng nhập (bố cục 2 cột kiểu Kestrel) ---------------- */
+/* Đăng nhập */
 .lg{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px;padding:8px;background:var(--bg);
   color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.6;-webkit-font-smoothing:antialiased;
   font-optical-sizing:auto;font-kerning:normal}
@@ -14,7 +12,7 @@
 .lg-left{display:flex;flex-direction:column;padding:16px 24px 14px;min-width:0}
 .lg-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .lg-brand{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:14.5px;color:var(--ink)}
-/* Viết hoa chỉ tên thương hiệu ở màn đăng nhập (quyết định của người dùng); Logo dùng chung không đổi. */
+/* Tên thương hiệu ở màn đăng nhập */
 .lg-brand-t{text-transform:uppercase}
 .lg-help{position:relative}
 .lg-link{border:0;background:none;padding:0;color:var(--ink-3);font-size:13.5px;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
@@ -93,7 +91,7 @@
   .lg-status{margin-bottom:18px}
 }
 
-/* ---------------- Khối dùng chung cho các trang ứng dụng ---------------- */
+/* Khối dùng chung */
 .ov-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:16px;align-items:start}
 .kpis-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 a.kpi,.app a.kpi{color:inherit;text-decoration:none}
@@ -145,7 +143,7 @@ a.kpi,.app a.kpi{color:inherit;text-decoration:none}
 .mt-layout.with-detail{grid-template-columns:minmax(0,1fr) 360px}
 .mt-row{grid-template-columns:72px minmax(0,1fr) 52px 20px 104px 112px 228px;cursor:pointer}
 .trow>.stp{justify-self:start}
-/* Literata rộng hơn: cột phụ co theo nội dung để tiêu đề không bị cắt quá sớm. */
+/* Cột phụ co theo nội dung */
 .att-trow{grid-template-columns:64px minmax(120px,1fr) auto minmax(0,120px) auto}
 .mt-row .tagp{justify-self:start}
 .mt-row:hover{background:var(--surface-2)}
@@ -239,7 +237,7 @@ dl.kv dt{color:var(--ink-3)}dl.kv dd{margin:0;min-width:0}
   .mt-row .row-act{grid-column:1/-1;justify-content:flex-start}
 }
 
-/* ---------------- Quản trị hệ thống: nền sáng, nhận diện bằng màu xanh bút dạ ---------------- */
+/* Quản trị hệ thống */
 .adm{--adm-acc:#2457C5;--adm-acc-50:#E8EFFC;--adm-acc-200:#BDD0F2;--adm-ink:#173A80;min-height:100vh}
 .adm-strip{position:sticky;top:0;z-index:35;display:flex;align-items:center;gap:12px;padding:0 16px;height:36px;background:var(--adm-acc-50);
   color:var(--adm-ink);font-size:12.5px;border-bottom:1px solid var(--adm-acc-200)}
@@ -311,13 +309,13 @@ dl.kv dt{color:var(--ink-3)}dl.kv dd{margin:0;min-width:0}
   .adm-head,.adm-content{padding-left:14px;padding-right:14px}
   .adm-left{display:none}
 }
-/* Khoảnh khắc chuyển động duy nhất của trang đăng nhập: cửa sổ sản phẩm trượt vào một lần */
+/* Hiệu ứng trang đăng nhập */
 .lg-window{animation:lg-in .7s cubic-bezier(.2,.8,.2,1) both}
 .lg-tasks{animation:lg-in .7s .15s cubic-bezier(.2,.8,.2,1) both}
 @keyframes lg-in{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){.lg-window,.lg-tasks{animation:none}}
 
-/* ---------------- Tổng quan (đặc tả: docs/redesign/canvas/TongQuan.dc.html) ---------------- */
+/* Tổng quan */
 .shell .page:has(>.ov2){padding:8px 28px 56px;gap:24px}
 .ov2{display:flex;flex-direction:column;gap:24px;min-width:0}
 .ov2 h2{margin:0;font-size:18px;line-height:1.3;font-weight:600;color:var(--ink)}
@@ -462,13 +460,13 @@ dl.kv dt{color:var(--ink-3)}dl.kv dd{margin:0;min-width:0}
   .ov2-prow>.lateq{grid-column:3;grid-row:2;text-align:right}
 }
 
-/* Neo cuộn tới mục minh chứng (?panel=evidence) — chỉ là đích cuộn, không cần vòng focus. */
+/* Neo cuộn tới minh chứng */
 .app .ev-anchor:focus,.app .ev-anchor:focus-visible{outline:none;box-shadow:none}
 .ov2-qact .btn{gap:6px}
 .ov2-qact .btn-g{padding:0 10px}
-/* Literata rộng hơn: nhãn trạng thái ngắn trong bảng không xuống dòng (bảng đã cuộn ngang được). */
+/* Nhãn trạng thái không xuống dòng */
 .tbl td>.small.t-ok,.tbl td>.small.t-bad,.tbl td>.small.t-warn{white-space:nowrap}
-/* Khối "Việc của tôi" hẹp (màn ~1280px, cột phải chiếm chỗ): chuyển sang lưới 2 dòng như mobile. */
+/* Việc của tôi khi màn hẹp */
 .ov2-main>.ov2-card{container-type:inline-size}
 .ov2-trow .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @container (max-width:640px){

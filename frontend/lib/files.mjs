@@ -1,7 +1,7 @@
-// Tiện ích tệp dùng chung cho minh chứng và ảnh đại diện.
+// Tiện ích tệp
 import { api } from './api.mjs';
 
-// Giới hạn mặc định khi chưa tải được chính sách từ máy chủ (khớp StorageOptions ở backend).
+// Giới hạn mặc định
 export const DEFAULT_POLICY = {
   maxFileBytes: 10 * 1024 * 1024,
   maxFilesPerTask: 20,
@@ -13,7 +13,7 @@ export const DEFAULT_POLICY = {
 
 let policyPromise = null;
 
-// Lấy chính sách tải tệp một lần cho cả phiên làm việc.
+// Tải chính sách tệp
 export function loadFilePolicy() {
   if (!policyPromise) {
     policyPromise = api.get('/attachments/policy')
@@ -38,7 +38,7 @@ export function extensionOf(name) {
   return index < 0 ? '' : name.slice(index).toLowerCase();
 }
 
-// Kiểm tra nhanh ở trình duyệt. Máy chủ vẫn kiểm tra lại đầy đủ (kể cả nội dung tệp).
+// Kiểm tra tệp
 export function checkFile(file, { maxBytes, extensions }) {
   const ext = extensionOf(file.name);
   if (!extensions.includes(ext)) {
@@ -49,7 +49,7 @@ export function checkFile(file, { maxBytes, extensions }) {
   return '';
 }
 
-// Đọc tệp thành base64 (không gồm tiền tố data:), dùng FileReader để không tràn bộ nhớ/stack.
+// Đọc tệp thành base64
 export function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

@@ -1,10 +1,6 @@
 'use client';
 
-// Hiệu ứng chuyển động theo tinh thần animate-ui (thư viện React + motion), viết lại bằng CSS/JS thuần
-// vì dự án không thêm phụ thuộc mới:
-//  - MotionLayer: thanh chỉ báo trượt dưới tab và nền "viên thuốc" trượt trong segmented control.
-//  - CountUp: số KPI đếm lên một lần khi trang tải.
-// Mọi hiệu ứng tắt khi người dùng bật "giảm chuyển động" trong hệ điều hành.
+// Hiệu ứng chuyển động
 import { useEffect, useRef, useState } from 'react';
 
 const HOSTS = '.tabs, .seg, .lg-seg';
@@ -45,7 +41,7 @@ export function MotionLayer() {
   return null;
 }
 
-// Đếm từ 0 lên giá trị thật (một lần), dùng cho dải KPI.
+// Đếm số KPI
 export function CountUp({ value, duration = 700 }) {
   const target = Number(value) || 0;
   const [shown, setShown] = useState(target);

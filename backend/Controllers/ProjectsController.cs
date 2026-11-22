@@ -274,7 +274,7 @@ public class ProjectsController : ControllerBase
 
         var projectName = project.Name;
 
-        // Thông báo cho người bị gỡ khỏi dự án.
+        // Thông báo cho người bị gỡ
         var targetName = await _db.Workspaces.AsNoTracking()
             .Where(w => w.Id == targetWorkspaceId).Select(w => w.Name).FirstAsync(ct);
         foreach (var userId in removed)

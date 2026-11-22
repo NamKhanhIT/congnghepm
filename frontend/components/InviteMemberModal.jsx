@@ -5,8 +5,7 @@ import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { PROJECT_ROLES, formatDateTime } from '../lib/constants.mjs';
 
-// Mời thành viên bằng email hoặc tên đăng nhập.
-// Lời mời được gửi qua module thông báo, người được mời nhận và phản hồi trong trang tài khoản.
+// Mời thành viên
 export default function InviteMemberModal({ projectId, onClose, onSent }) {
   const [identifier, setIdentifier] = useState('');
   const [role, setRole] = useState('member');
@@ -86,7 +85,7 @@ export default function InviteMemberModal({ projectId, onClose, onSent }) {
   );
 }
 
-// Danh sách lời mời đang chờ của dự án kèm thao tác thu hồi.
+// Lời mời đang chờ
 export function InvitationList({ projectId, onChanged }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);

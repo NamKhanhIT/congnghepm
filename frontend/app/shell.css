@@ -1,11 +1,8 @@
-/* ==========================================================================
-   Khung ứng dụng mới: sidebar theo ngữ cảnh, thanh trên cùng, bảng lệnh,
-   banner thông báo hệ thống, drawer và các mảnh dùng chung (Bits.jsx).
-   ========================================================================== */
+/* Khung ứng dụng */
 .shell .appbody{grid-template-columns:var(--sb-w) minmax(0,1fr);transition:grid-template-columns .16s ease}
 .shell.sb-collapsed .appbody{grid-template-columns:var(--sb-w-mini) minmax(0,1fr)}
 
-/* ---------- Sidebar ---------- */
+/* Sidebar */
 .sb{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--surface-2);border-right:1px solid var(--line);
   overflow:hidden;z-index:30;min-width:0}
 .sb-top{position:relative;padding:10px 10px 8px;border-bottom:1px solid var(--line-soft)}
@@ -73,7 +70,7 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
 .sb.mini .sb-grp+.sb-grp{border-top:1px solid var(--line-soft);padding-top:8px}
 .sb.mini .ws-menu{right:-220px}
 
-/* ---------- Thanh trên cùng ---------- */
+/* Thanh trên cùng */
 .shell .topbar{height:var(--topbar-h);gap:10px;padding:0 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);
   backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid var(--line)}
 .crumbs{gap:4px;font-size:13.5px}
@@ -94,7 +91,7 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
 .menu-admin{color:#173A80!important;font-weight:600}
 .only-m{display:none}
 
-/* ---------- Bottom nav (mobile) ---------- */
+/* Bottom nav (mobile) */
 .shell .bnav{display:none}
 
 @media (max-width:1100px){
@@ -119,7 +116,7 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
   .crumb:not(:last-child){display:none}
 }
 
-/* ---------- Banner thông báo hệ thống ---------- */
+/* Banner thông báo hệ thống */
 .annc-stack{display:flex;flex-direction:column}
 .annc{display:flex;align-items:center;gap:10px;padding:7px 20px;font-size:13.5px;border-bottom:1px solid;min-height:36px}
 .annc-k{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid currentColor;flex:none}
@@ -132,7 +129,7 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
 .annc-maintenance{background:#EEF1F5;color:var(--ink);border-color:var(--line-strong)}
 .annc-critical{background:var(--bad);color:#fff;border-color:var(--bad)}
 
-/* ---------- Bảng lệnh ---------- */
+/* Bảng lệnh */
 .cmdk-layer{position:fixed;inset:0;z-index:90;background:rgba(24,32,43,.28);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
 .cmdk{width:min(620px,100%);background:var(--surface);border-radius:12px;box-shadow:var(--sh-pop);overflow:hidden;display:flex;flex-direction:column;max-height:70vh}
 .cmdk-in{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line-soft);color:var(--ink-3)}
@@ -149,7 +146,7 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
 .cmdk-f{display:flex;gap:16px;padding:8px 14px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--ink-3);background:var(--surface-2)}
 .cmdk-f kbd{margin-right:3px}
 
-/* ---------- Drawer ---------- */
+/* Drawer */
 .drawer-layer{position:fixed;inset:0;z-index:80}
 .drawer-scrim{position:absolute;inset:0;background:rgba(24,32,43,.28)}
 .drawer-layer .drawer{position:absolute;right:0;top:0;bottom:0;width:min(var(--dw,480px),100vw);height:auto;background:var(--surface);box-shadow:var(--sh-pop);
@@ -161,7 +158,7 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
 .drawer-b{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
 .drawer-f{padding:12px 16px;border-top:1px solid var(--line-soft);display:flex;gap:8px;justify-content:flex-end;background:var(--surface-2)}
 
-/* ---------- Mảnh dùng chung ---------- */
+/* Mảnh dùng chung */
 .stp{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .stp i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .st-todo{background:var(--st-todo-bg);color:var(--st-todo)}
@@ -187,12 +184,11 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
 .legend b{color:var(--ink);font-weight:600;margin-left:2px}
 @media (max-width:900px){.split-2{grid-template-columns:minmax(0,1fr)}}
 
-/* Bỏ container query: design.css/ux.css đã chuyển sang @media, nên các lớp position:fixed
-   (drawer, hộp thoại, sidebar mobile, bảng lệnh) luôn bám theo khung nhìn. */
+/* Lớp cố định theo khung nhìn */
 .app,.app.shell,.shell .main{container-type:normal}
 .drawer-layer.app{background:transparent;min-height:0}
 
-/* ---------- Chuyển động (MotionLayer, CountUp) ---------- */
+/* Chuyển động (MotionLayer, CountUp) */
 .mi-host{position:relative}
 .mi-host::after{content:"";position:absolute;left:0;top:0;pointer-events:none;opacity:var(--mi-o,0);
   width:var(--mi-w,0);height:var(--mi-h,0);transform:translate(var(--mi-x,0),var(--mi-y,0))}
@@ -218,13 +214,13 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 5px;border-radius:4p
   .drawer-layer .drawer,.drawer-scrim,.cmdk-layer,.cmdk,.ws-menu,.menu,.npop{animation:none}
 }
 
-/* Thông báo hệ thống dạng một dòng chữ trong topbar (trang không có breadcrumb). */
+/* Thông báo hệ thống một dòng */
 .annc-inline{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3)}
 .annc-inline .ic{flex:none}
 .annc-inline-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .annc-inline .annc-x{flex:none;width:24px;height:24px}
 .crumbs.crumbs-empty{flex:0 0 0;min-width:0}
 .crumbs-empty+.tsearch-btn{margin-left:auto}
-/* Chuông: chấm cam thay cho số đếm; số chưa đọc nằm trong aria-label. */
+/* Chấm báo chưa đọc trên chuông */
 .tbtn .bell-dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--bg)}
 @media (max-width:760px){.annc-inline{display:none}}

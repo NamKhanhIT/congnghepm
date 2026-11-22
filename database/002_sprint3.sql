@@ -1,10 +1,8 @@
--- Sprint 3: ma tran phan quyen chi tiet, module thong bao, nhac viec lien tuc,
--- loi moi du an, minh chung hoan thanh va ho so tai khoan.
--- File nay bo sung cho 001_init.sql, khong tao lai cac bang da co.
+-- Sprint 3: phân quyền, thông báo, nhắc việc, lời mời, minh chứng, hồ sơ
 
 BEGIN;
 
--- ---------- 1. Ho so tai khoan va cau hinh thong bao ----------
+-- 1. Hồ sơ và cài đặt tài khoản
 ALTER TABLE users
     ADD COLUMN phone varchar(20),
     ADD COLUMN avatar_url text,
@@ -13,11 +11,7 @@ ALTER TABLE users
     ADD COLUMN email_verification_code_hash char(64),
     ADD COLUMN email_verification_expires_at timestamptz;
 
--- Cau hinh nhanh viec theo tung tai khoan. Mac dinh khi rong: dung cau hinh chung.
--- notify_in_app / notify_email / notify_reminder: booleans
--- default_reminder_minutes: chu ky nhac mac dinh (phut)
--- reminder_start_before_minutes: bat dau nhac truoc han bao lau
--- quiet_hours_start / quiet_hours_end: khung gio im lang (null = khong co)
+-- Cài đặt thông báo và nhắc việc
 CREATE TABLE user_settings (
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     notify_in_app boolean NOT NULL DEFAULT true,
@@ -30,10 +24,7 @@ CREATE TABLE user_settings (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- ---------- 2. Ma tran phan quyen chi tiet trong du an ----------
--- Moi quyen la mot hang, moi thanh vien/nguoi duyet la mot cot.
--- Quyen gan theo vai tro mac dinh cua project_members.role, sau do
--- project_permissions co the ghi de tung quyen cho tung thanh vien.
+-- 2. Ma trận phân quyền
 CREATE TABLE project_permissions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -48,7 +39,7 @@ CREATE TABLE project_permissions (
 CREATE INDEX ix_project_permissions_project ON project_permissions(project_id);
 CREATE INDEX ix_project_permissions_user ON project_permissions(user_id);
 
--- ---------- 3. Thong bao trong ung dung ----------
+-- 3. Thông báo
 CREATE TABLE notifications (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -66,8 +57,7 @@ CREATE TABLE notifications (
 CREATE INDEX ix_notifications_user_time ON notifications(user_id, created_at DESC);
 CREATE INDEX ix_notifications_unread ON notifications(user_id) WHERE is_read = false;
 
--- ---------- 4. Nhac viec lien tuc ----------
--- rule bat cho mot task cua mot nguoi dung. engine quet moi phut.
+-- 4. Nhắc việc theo chu kỳ
 CREATE TABLE task_reminders (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -82,7 +72,7 @@ CREATE TABLE task_reminders (
 );
 CREATE INDEX ix_task_reminders_due ON task_reminders(enabled, user_id);
 
--- ---------- 5. Loi moi vao du an ----------
+-- 5. Lời mời dự án
 CREATE TABLE project_invitations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -99,7 +89,7 @@ CREATE TABLE project_invitations (
 CREATE INDEX ix_project_invitations_project ON project_invitations(project_id);
 CREATE INDEX ix_project_invitations_email ON project_invitations(email);
 
--- ---------- 6. Minh chung hoan thanh ----------
+-- 6. Minh chứng
 CREATE TABLE task_attachments (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

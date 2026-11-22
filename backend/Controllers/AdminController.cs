@@ -31,7 +31,7 @@ public class AdminController : ControllerBase
 
     private Guid Me => User.UserId() ?? throw ApiException.Unauthorized();
 
-    //Tổng quan
+    // Tổng quan
     [HttpGet("overview")]
     public async Task<IActionResult> Overview(CancellationToken ct)
     {
@@ -71,7 +71,7 @@ public class AdminController : ControllerBase
             invitationsExpired = await _db.ProjectInvitations.AsNoTracking().CountAsync(i => i.Status == "pending" && i.ExpiresAt <= now, ct)
         };
 
-        // Thống kê theo tuần trong 8 tuần gần đây.
+        // Thống kê theo tuần trong 8 tuần gần đây
         var newUserDates = await users.Where(u => u.CreatedAt >= eightWeeks).Select(u => u.CreatedAt).ToListAsync(ct);
         var doneDates = await _db.Tasks.AsNoTracking()
             .Where(t => t.CompletedAt != null && t.CompletedAt >= eightWeeks)
@@ -141,7 +141,7 @@ public class AdminController : ControllerBase
 
     // Tài khoản
 
-    // Lọc/sắp xếp trên IQueryable<User> TRƯỚC khi chiếu sang DTO để EF dịch được sang SQL.
+    // Lọc và sắp xếp trước khi chuyển sang DTO
     private IQueryable<AdminUserRowDto> UserRows(IQueryable<User> source, DateTimeOffset now) =>
         source.Select(u => new AdminUserRowDto(
             u.Id, u.FullName, u.Email, u.Phone, u.AvatarUrl,
@@ -993,7 +993,7 @@ public class AdminController : ControllerBase
         return v is "admin" or "quản trị" or "quan_tri" or "quan tri" or "quản trị viên" ? "admin" : "user";
     }
 
-    // Tạo mật khẩu tạm 
+    // Tạo mật khẩu tạm
     private static string GeneratePassword()
     {
         const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -1057,7 +1057,7 @@ public class AdminController : ControllerBase
     }
 }
 
-// Thông báo hệ thống đang hiệu lực — mọi người dùng đã đăng nhập đều đọc được.
+// Thông báo hệ thống đang hiệu lực
 [ApiController]
 [Route("api/announcements")]
 public class AnnouncementsController : ControllerBase

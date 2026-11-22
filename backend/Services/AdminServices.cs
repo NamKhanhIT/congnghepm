@@ -6,7 +6,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-// Trạng thái chạy của tiến trình — dùng cho màn "Tình trạng hệ thống".
+// Trạng thái tiến trình
 public static class SystemRuntime
 {
     public static readonly DateTimeOffset StartedAt = DateTimeOffset.UtcNow;
@@ -15,7 +15,7 @@ public static class SystemRuntime
     public static string? ReminderLastError { get; set; }
 }
 
-// Cấu hình bảo mật & đăng nhập đọc từ bảng system_settings.
+// Cấu hình bảo mật
 public record SecuritySettings(
     int MinPasswordLength,
     int MaxFailedLogins,
@@ -81,7 +81,7 @@ public class SystemSettingsService
         }
     }
 
-    // Email có thuộc các tên miền được phép không (rỗng = cho phép tất cả).
+    // Kiểm tra tên miền email
     public static bool EmailDomainAllowed(string email, string allowedDomains)
     {
         if (string.IsNullOrWhiteSpace(allowedDomains)) return true;
@@ -93,7 +93,7 @@ public class SystemSettingsService
     }
 }
 
-// Ghi nhật ký kiểm toán. Không bao giờ ghi mật khẩu, token phiên hay nội dung công việc.
+// Ghi nhật ký kiểm toán
 public class AuditService
 {
     private readonly AppDbContext _db;
@@ -124,7 +124,7 @@ public class AuditService
         return agent.Length > 400 ? agent[..400] : agent;
     }
 
-    // Thêm bản ghi vào DbContext; người gọi chịu trách nhiệm SaveChanges (cùng giao dịch với thao tác).
+    // Thêm bản ghi nhật ký
     public AuditLog Add(
         string action,
         string? targetType = null,

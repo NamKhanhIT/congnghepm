@@ -1,18 +1,5 @@
--- =====================================================================
--- 004_admin.sql — Vai trò Quản trị hệ thống
---
--- Bổ sung:
---   * users: vai trò hệ thống, khoá do đăng nhập sai, bắt buộc đổi mật khẩu,
---            đăng nhập gần nhất, thông tin khoá tài khoản.
---   * sessions: IP, user-agent, lần hoạt động cuối, hạn "chế độ quản trị".
---   * audit_logs: nhật ký kiểm toán các thao tác quản trị và bảo mật.
---   * system_announcements: thông báo toàn hệ thống (banner/chuông).
---   * system_settings: cấu hình bảo mật & đăng nhập dạng khoá/giá trị.
---   * Tài khoản quản trị mẫu admin@cnpm.vn (mật khẩu Demo@2026!, bắt buộc đổi
---     ở lần đăng nhập đầu tiên).
---
--- Chạy SAU 001_init.sql và 002_sprint3.sql. Script idempotent, chạy lại an toàn.
--- =====================================================================
+-- 004: Quản trị hệ thống
+-- Chạy sau 001 và 002, chạy lại được
 
 BEGIN;
 
@@ -84,7 +71,7 @@ CREATE TABLE IF NOT EXISTS system_settings (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Giá trị mặc định theo OWASP Authentication Cheat Sheet.
+-- Giá trị mặc định
 INSERT INTO system_settings (key, value) VALUES
     ('security.min_password_length', '8'),
     ('security.max_failed_logins', '5'),
@@ -97,7 +84,7 @@ INSERT INTO system_settings (key, value) VALUES
     ('general.support_contact', '"Liên hệ trưởng nhóm hoặc quản trị viên"')
 ON CONFLICT (key) DO NOTHING;
 
--- Tài khoản quản trị mẫu. Mật khẩu: Demo@2026! (cùng hash với tài khoản demo).
+-- Tài khoản admin mẫu (Demo@2026!)
 INSERT INTO users (id, email, full_name, password_hash, is_active, system_role, must_change_password, email_verified_at, created_at, updated_at)
 VALUES ('00000000-0000-4000-8000-00000000a001', 'admin@cnpm.vn', 'Quản trị hệ thống',
         'AQAAAAIAAYagAAAAEEBCrwl6jqtYnjuWJrgYx5miL+86xLK20UMj6VVbGZqnMm+FpX6PgjMxBHh3FYVKKA==',
@@ -110,5 +97,5 @@ WHERE NOT EXISTS (SELECT 1 FROM audit_logs WHERE action = 'system.migration.appl
 
 COMMIT;
 
--- Nếu ứng dụng dùng role qlda_app, cấp quyền cho các bảng mới (chạy bằng superuser):
+-- Cấp quyền cho qlda_app (chạy bằng superuser)
 -- GRANT SELECT, INSERT, UPDATE, DELETE ON audit_logs, system_announcements, system_settings TO qlda_app;

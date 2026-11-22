@@ -1,4 +1,4 @@
-// Bộ biểu tượng SVG dùng chung — Phosphor Icons (MIT), độ đậm Regular, nạp sẵn trong Sprite.mjs.
+// Biểu tượng SVG
 'use client';
 
 import Sprite from './Sprite.mjs';

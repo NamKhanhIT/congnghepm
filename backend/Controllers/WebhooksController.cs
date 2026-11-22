@@ -7,7 +7,7 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Nhận webhook GitHub. Endpoint này không dùng session cookie và bắt buộc xác minh chữ ký.
+// Webhook GitHub
 [ApiController]
 [Route("api/webhooks")]
 public class WebhooksController : ControllerBase
@@ -35,7 +35,7 @@ public class WebhooksController : ControllerBase
             return StatusCode(503, new { code = "WEBHOOK_NOT_CONFIGURED", message = "Webhook chưa được cấu hình." });
         }
 
-        // Đọc raw body trước khi parse để kiểm tra HMAC trên đúng dữ liệu gốc.
+        // Đọc body gốc để kiểm tra chữ ký
         using var memory = new MemoryStream();
         var buffer = new byte[8192];
         int read;
@@ -88,7 +88,7 @@ public class WebhooksController : ControllerBase
         if (repository.Status != "connected")
             return Ok(new { ok = true, ignored = true, reason = "repository_disconnected" });
 
-        // Delivery đã xử lý rồi thì trả thành công để GitHub không gửi lại.
+        // Delivery đã xử lý thì bỏ qua
         if (await _db.GitHubDeliveries.AnyAsync(d => d.DeliveryId == deliveryId, ct))
             return Ok(new { ok = true, duplicate = true });
 
@@ -115,7 +115,7 @@ public class WebhooksController : ControllerBase
         }
         catch (DbUpdateException)
         {
-            // Ràng buộc duy nhất chặn xử lý trùng khi có race.
+            // Chặn xử lý trùng
             _logger.LogInformation("Webhook {DeliveryId} đã được xử lý bởi request khác.", deliveryId);
             return Ok(new { ok = true, duplicate = true });
         }

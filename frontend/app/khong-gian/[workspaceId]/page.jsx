@@ -18,7 +18,7 @@ export default function WorkspacePage({ params }) {
   const { user, loading } = useSession();
   const { push } = useToast();
 
-  // Next.js 16 truyền params dạng Promise, phải unwrap bằng use() trong client component.
+  // Lấy params
   const { workspaceId } = use(params);
 
   const [workspace, setWorkspace] = useState(null);

@@ -72,7 +72,7 @@ public class TasksController : ControllerBase
     }
 
     [HttpGet("my/tasks")]
-    // Công việc được giao cho người đang đăng nhập, trên mọi dự án họ là thành viên.
+    // Việc của tôi
     public async Task<ActionResult<MyTaskListResponse>> MyTasks(
         [FromQuery] string? status,
         [FromQuery] int page = 1,
@@ -108,7 +108,7 @@ public class TasksController : ControllerBase
                 x.ProjectCode, x.ProjectName))
             .ToListAsync(ct);
 
-        // Tên người phụ trách và mã task cần biết mã dự án, nên gán sau khi lấy danh sách.
+        // Gán tên người phụ trách và mã task
         var codes = await _db.Projects.AsNoTracking()
             .Where(p => rows.Select(r => r.Task.ProjectId).Contains(p.Id))
             .Select(p => new { p.Id, p.Code })
@@ -145,14 +145,14 @@ public class TasksController : ControllerBase
         if (!Priorities.Contains(priority))
             throw ApiException.BadRequest("INVALID_PRIORITY", "Ưu tiên phải là low, medium hoặc high.");
 
-        // Người được giao phải là thành viên của cùng dự án.
+        // Người được giao phải là thành viên dự án
         if (request.AssigneeId is not null)
             await RequireProjectMemberAsync(projectId, request.AssigneeId.Value, ct);
 
-        // Phân công, ưu tiên và hạn chót là việc của người có quyền tương ứng.
+        // Kiểm tra quyền phân công, ưu tiên, hạn chót
         if (request.AssigneeId is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.assign", ct))
             throw ApiException.Forbidden("Bạn không có quyền phân công công việc.");
-        // Ưu tiên mặc định "medium" coi như không đặt, để thành viên chỉ có quyền tạo việc vẫn tạo được.
+        // Ưu tiên mặc định không cần quyền
         if (priority != "medium" && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
             throw ApiException.Forbidden("Bạn không có quyền đặt ưu tiên cho công việc.");
         if (request.DueAt is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
@@ -160,7 +160,7 @@ public class TasksController : ControllerBase
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
-        // Số task lấy bằng một lệnh atomic UPDATE ... RETURNING, không dùng MAX+1.
+        // Cấp số task
         var number = await NextTaskNumberAsync(projectId, ct);
 
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
@@ -180,7 +180,7 @@ public class TasksController : ControllerBase
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        // Người được giao nhận thông báo trực tiếp về công việc mới.
+        // Thông báo cho người được giao
         if (request.AssigneeId is not null)
         {
             await _notifications.CreateAsync(
@@ -221,13 +221,13 @@ public class TasksController : ControllerBase
         var member = await _access.RequireProjectMemberAsync(task.ProjectId, userId, ct);
         var isManager = member.Role == "manager";
 
-        // Người tạo hoặc người phụ trách được sửa; quyền "sửa mọi công việc" cho phép sửa của người khác.
+        // Kiểm tra quyền sửa
         var canEditAny = await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.editAll", ct);
         var isOwn = task.CreatedBy == userId || task.AssigneeId == userId;
         if (!canEditAny && !isOwn && !await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.edit", ct))
             throw ApiException.Forbidden("Bạn không có quyền sửa công việc này.");
 
-        // Phân công, ưu tiên và hạn chót là việc của người có quyền tương ứng.
+        // Kiểm tra quyền phân công, ưu tiên, hạn chót
         var touchesManagerFields =
             request.AssigneeId is not null || request.Priority is not null || request.DueAt is not null
             || request.ClearAssignee || request.ClearDueDate;
@@ -256,7 +256,7 @@ public class TasksController : ControllerBase
             task.Priority = priority;
         }
 
-        // Gỡ người phụ trách / hạn chót cần cờ tường minh vì null không phân biệt "không gửi".
+        // Gỡ người phụ trách / hạn chót
         if (request.ClearAssignee) task.AssigneeId = null;
         else if (request.AssigneeId is not null)
         {
@@ -267,7 +267,7 @@ public class TasksController : ControllerBase
         if (request.ClearDueDate) task.DueAt = null;
         else if (request.DueAt is not null) task.DueAt = request.DueAt;
 
-        // Cập nhật có điều kiện theo version, sau đó tăng một.
+        // Cập nhật theo version
         var affected = await _db.Tasks
             .Where(t => t.Id == id && t.Version == request.Version)
             .ExecuteUpdateAsync(setters => setters
@@ -282,7 +282,7 @@ public class TasksController : ControllerBase
         if (affected == 0)
             throw ApiException.Conflict("VERSION_CONFLICT", "Task đã bị người khác cập nhật. Hãy tải lại rồi thực hiện lại.");
 
-        // Đổi người phụ trách thì người mới nhận thông báo, người cũ được báo đã gỡ.
+        // Thông báo khi đổi người phụ trách
         if (task.AssigneeId != previousAssignee)
         {
             if (previousAssignee is not null)
@@ -330,20 +330,19 @@ public class TasksController : ControllerBase
         if (!IsKnownTransition(current, next))
             throw ApiException.Conflict("INVALID_TRANSITION", $"Không thể chuyển từ {current} sang {next}.");
 
-        // Đổi trạng thái nói chung cần quyền task.changeStatus.
+        // Kiểm tra quyền đổi trạng thái
         await RequirePermissionAsync(task.ProjectId, userId, member.Role, "task.changeStatus", ct);
 
-        // Nghiệm thu và trả lại là việc của người có quyền duyệt, thiếu quyền thì 403 chứ không phải 409.
+        // Kiểm tra quyền duyệt
         if (RequiresManager(current, next) && !await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.approve", ct))
             throw ApiException.Forbidden("Bạn không có quyền xác nhận hoàn thành hoặc trả lại công việc đang chờ duyệt.");
 
-        // Báo hoàn thành cần có minh chứng kèm theo.
+        // Kiểm tra minh chứng
         if (next == "review")
         {
             if (!await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "attachment.upload", ct))
                 throw ApiException.Forbidden("Bạn không có quyền đính kèm minh chứng cho công việc này.");
 
-            // Phải có ít nhất một minh chứng (ảnh hoặc tệp) mới chuyển sang chờ duyệt.
             var evidenceCount = await _db.TaskAttachments.CountAsync(a => a.TaskId == id, ct);
             if (evidenceCount == 0)
                 throw ApiException.BadRequest(
@@ -374,7 +373,7 @@ public class TasksController : ControllerBase
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        // Người phụ trách và người tạo được báo khi trạng thái công việc thay đổi.
+        // Thông báo đổi trạng thái
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == task.ProjectId, ct);
         var code = $"{project.Code}-{task.Number}";
         var statusLabel = StatusLabel(next);
@@ -419,7 +418,7 @@ public class TasksController : ControllerBase
             throw ApiException.BadRequest("ASSIGNEE_NOT_IN_PROJECT", "Người phụ trách phải là thành viên của dự án.");
     }
 
-    // Kiểm tra một quyền cụ thể theo ma trận phân quyền của dự án.
+    // Kiểm tra quyền
     private async Task RequirePermissionAsync(Guid projectId, Guid userId, string role, string permission, CancellationToken ct)
     {
         if (!await _access.HasPermissionAsync(projectId, userId, role, permission, ct))
@@ -435,7 +434,7 @@ public class TasksController : ControllerBase
         _ => status
     };
 
-    // Cấp số task atomic: UPDATE ... RETURNING chạy trong chính transaction hiện tại.
+    // Cấp số task tăng dần
     private async Task<int> NextTaskNumberAsync(Guid projectId, CancellationToken ct)
     {
         var connection = _db.Database.GetDbConnection();
@@ -454,7 +453,7 @@ public class TasksController : ControllerBase
         return Convert.ToInt32(result);
     }
 
-    // Các cặp trạng thái được phép đi qua. Quyền manager được kiểm tra riêng.
+    // Các bước chuyển trạng thái hợp lệ
     private static bool IsKnownTransition(string current, string next)
         => (current, next) switch
         {
@@ -466,7 +465,7 @@ public class TasksController : ControllerBase
             _ => false
         };
 
-    // Chuyển trạng thái chỉ trưởng dự án mới làm được.
+    // Bước chỉ trưởng dự án làm được
     private static bool RequiresManager(string current, string next)
         => (current, next) is ("review", "done") or ("review", "doing");
 

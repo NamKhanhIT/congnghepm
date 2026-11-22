@@ -59,7 +59,7 @@ public class WorkspacesController : ControllerBase
     }
 
     [HttpPost("with-projects")]
-    // Tạo không gian làm việc mới kèm các dự án có sẵn được chọn.
+    // Tạo không gian kèm dự án có sẵn
     public async Task<ActionResult<CreateWorkspaceWithProjectsResponse>> CreateWithProjects(
         [FromBody] CreateWorkspaceWithProjectsRequest request, CancellationToken ct)
     {
@@ -69,7 +69,7 @@ public class WorkspacesController : ControllerBase
 
         var projectIds = (request.ProjectIds ?? []).Distinct().ToList();
 
-        // Chỉ được thêm dự án mà người tạo đang là trưởng — tránh chiếm dự án của người khác.
+        // Chỉ thêm dự án mình là trưởng
         var ownedProjects = await _db.ProjectMembers
             .Where(m => m.UserId == userId && m.Role == "manager" && projectIds.Contains(m.ProjectId))
             .Select(m => new { m.ProjectId, m.Project!.Code, m.Project.Name })
@@ -78,7 +78,7 @@ public class WorkspacesController : ControllerBase
         if (ownedProjects.Count != projectIds.Count)
             throw ApiException.BadRequest("PROJECT_NOT_OWNED", "Chỉ thêm được dự án mà bạn đang là trưởng dự án.");
 
-        // Mã dự án phải khác nhau trong phạm vi không gian mới.
+        // Mã dự án không được trùng
         var codes = request.Codes is null
             ? new Dictionary<Guid, string>()
             : request.Codes.ToDictionary(c => c.Key, c => c.Value.Trim().ToUpperInvariant());
@@ -92,8 +92,7 @@ public class WorkspacesController : ControllerBase
 
         var workspace = new Workspace { Name = name, CreatedBy = userId };
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
-        // Chuyển dự án đổi đồng thời projects.workspace_id và project_members.workspace_id,
-        // nên hai khoá ngoại composite của project_members phải được hoãn kiểm tra tới cuối.
+        // Hoãn kiểm tra khoá ngoại khi chuyển dự án
         await _db.Database.ExecuteSqlRawAsync(
             $"SET CONSTRAINTS {DeferrableConstraints.ProjectMembersConstraints} DEFERRED", ct);
         _db.Workspaces.Add(workspace);
@@ -109,8 +108,7 @@ public class WorkspacesController : ControllerBase
 
         var projects = await _db.Projects.Where(p => projectIds.Contains(p.Id)).ToListAsync(ct);
 
-        // Mọi thành viên của dự án chuyển sang cũng phải là thành viên của không gian mới,
-        // vì project_members tham chiếu workspace_members(workspace_id, user_id).
+        // Thêm thành viên dự án vào không gian mới
         var memberUserIds = await _db.ProjectMembers
             .Where(m => projectIds.Contains(m.ProjectId))
             .Select(m => m.UserId)
@@ -136,9 +134,7 @@ public class WorkspacesController : ControllerBase
         }
         await _db.SaveChangesAsync(ct);
 
-        // Đổi không gian của dự án bằng SQL trực tiếp: projects.workspace_id nằm trong
-        // khoá phụ (ux_projects_id_workspace_id) nên EF không cho sửa qua thuộc tính.
-        // project_members.workspace_id cũng được đổi theo trong cùng transaction.
+        // Đổi không gian của dự án
         foreach (var project in projects)
         {
             var newCode = codes.TryGetValue(project.Id, out var code) && code.Length > 0
@@ -180,7 +176,7 @@ public class WorkspacesController : ControllerBase
         if (email.Length == 0) throw ApiException.BadRequest("INVALID_EMAIL", "Email không được để trống.");
 
         var target = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
-        // Không tự tạo tài khoản thay cho người dùng.
+        // Không tự tạo tài khoản
         if (target is null)
             throw ApiException.BadRequest("USER_NOT_FOUND", "Người dùng chưa có tài khoản trong hệ thống.");
 
@@ -208,7 +204,7 @@ public class WorkspacesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/projects/attach")]
-    // Thêm dự án có sẵn (thuộc không gian khác) vào không gian này.
+    // Thêm dự án có sẵn vào không gian
     public async Task<ActionResult<IReadOnlyList<ProjectDto>>> AttachExistingProjects(
         Guid id, [FromBody] AttachProjectsRequest request, CancellationToken ct)
     {
@@ -234,7 +230,7 @@ public class WorkspacesController : ControllerBase
         if (duplicated)
             throw ApiException.Conflict("ALREADY_IN_WORKSPACE", "Dự án đã nằm trong không gian này.");
 
-        // Mã dự án trong không gian mới không được trùng với dự án đang có.
+        // Mã dự án không được trùng
         var targetCodes = new Dictionary<Guid, string>();
         foreach (var project in projects)
         {
@@ -250,16 +246,14 @@ public class WorkspacesController : ControllerBase
             targetCodes[project.Id] = targetCode;
         }
 
-        // Thành viên của dự án được thêm vào cũng phải là thành viên của không gian đích,
-        // vì project_members tham chiếu workspace_members(workspace_id, user_id).
+        // Thêm thành viên dự án vào không gian đích
         var memberUserIds = await _db.ProjectMembers
             .Where(m => projectIds.Contains(m.ProjectId))
             .Select(m => m.UserId)
             .Distinct()
             .ToListAsync(ct);
 
-        // Chuyển dự án đổi đồng thời projects.workspace_id và project_members.workspace_id,
-        // nên hai khoá ngoại composite của project_members phải được hoãn kiểm tra tới cuối.
+        // Hoãn kiểm tra khoá ngoại khi chuyển dự án
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         await _db.Database.ExecuteSqlRawAsync(
             $"SET CONSTRAINTS {DeferrableConstraints.ProjectMembersConstraints} DEFERRED", ct);
@@ -279,8 +273,7 @@ public class WorkspacesController : ControllerBase
         }
         await _db.SaveChangesAsync(ct);
 
-        // Đổi không gian của dự án bằng SQL trực tiếp: projects.workspace_id nằm trong
-        // khoá phụ (ux_projects_id_workspace_id) nên EF không cho sửa qua thuộc tính.
+        // Đổi không gian của dự án
         foreach (var project in projects)
         {
             await _db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -306,7 +299,7 @@ public class WorkspacesController : ControllerBase
     }
 
     [HttpGet("{id:guid}/available-projects")]
-    // Các dự án mà người dùng là trưởng và có thể chuyển vào không gian này.
+    // Dự án có thể chuyển vào không gian
     public async Task<ActionResult<IReadOnlyList<TransferableProjectDto>>> AvailableProjects(
         Guid id, CancellationToken ct)
     {
@@ -329,7 +322,7 @@ public class WorkspacesController : ControllerBase
     [HttpGet("{id:guid}/projects")]
     public async Task<ActionResult<IReadOnlyList<ProjectDto>>> Projects(Guid id, CancellationToken ct)    {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        // Chỉ thấy dự án mà mình thực sự là thành viên.
+        // Chỉ lấy dự án mình là thành viên
         var rows = await _db.ProjectMembers
             .Where(m => m.WorkspaceId == id && m.UserId == userId)
             .Include(m => m.Project)
@@ -368,7 +361,7 @@ public class WorkspacesController : ControllerBase
         _db.Projects.Add(project);
         await _db.SaveChangesAsync(ct);
 
-        // Người tạo trở thành manager của dự án.
+        // Người tạo là trưởng dự án
         _db.ProjectMembers.Add(new ProjectMember
         {
             ProjectId = project.Id,

@@ -1,6 +1,4 @@
-// Lớp gọi API cho backend ASP.NET Core.
-// Phiên dùng cookie HttpOnly (qlda_session) nên mọi request đều gửi kèm cookie.
-// Token CSRF lấy từ cookie qlda_csrf (đọc được bằng JavaScript) và gửi qua header X-CSRF-Token.
+// Gọi API backend
 
 const CSRF_COOKIE = 'qlda_csrf';
 

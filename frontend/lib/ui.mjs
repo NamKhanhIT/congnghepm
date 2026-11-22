@@ -1,4 +1,4 @@
-// Tiện ích hiển thị dùng chung cho giao diện mới (không chứa JSX).
+// Tiện ích hiển thị
 
 const VN = 'Asia/Ho_Chi_Minh';
 
@@ -18,7 +18,7 @@ export function vnTime(value) {
   return new Intl.DateTimeFormat('vi-VN', { timeZone: VN, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
 }
 
-// "vừa xong", "5 phút trước", "3 giờ trước", "hôm qua", "4 ngày trước", rồi ngày cụ thể.
+// Thời gian tương đối
 export function relativeTime(value) {
   if (!value) return '';
   const date = new Date(value);
@@ -44,7 +44,7 @@ function startOfVnDay(date) {
   return new Date(`${parts}T00:00:00+07:00`);
 }
 
-// Số ngày còn lại tính theo lịch Việt Nam (âm = đã qua).
+// Số ngày còn lại
 export function daysUntil(value) {
   if (!value) return null;
   const target = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -61,7 +61,7 @@ export function sprintRemaining(endDate) {
   return `còn ${days} ngày`;
 }
 
-// Nhóm hạn chót cho "Việc của tôi".
+// Nhóm hạn chót
 export const DUE_BUCKETS = [
   { key: 'late', label: 'Trễ hạn' },
   { key: 'today', label: 'Hôm nay' },
@@ -109,7 +109,7 @@ export function pct(part, total) {
   return Math.round((part / total) * 100);
 }
 
-// Mô tả ngắn user-agent: "Chrome · Windows".
+// Mô tả trình duyệt
 export function describeAgent(agent) {
   if (!agent) return 'Thiết bị không rõ';
   const browser = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /Firefox\//.test(agent) ? 'Firefox'
@@ -119,7 +119,7 @@ export function describeAgent(agent) {
   return os ? `${browser} · ${os}` : browser;
 }
 
-// Nhãn tiếng Việt cho hành động trong nhật ký kiểm toán.
+// Nhãn hành động nhật ký
 export const AUDIT_LABELS = {
   'auth.login': 'Đăng nhập',
   'auth.login.failed': 'Đăng nhập thất bại',
@@ -155,7 +155,7 @@ export function auditLabel(action) {
   return AUDIT_LABELS[action] ?? action;
 }
 
-// Ngôi sao dự án lưu ở trình duyệt (giai đoạn đầu, theo báo cáo).
+// Dự án gắn sao
 const STAR_KEY = 'qlda.stars';
 export function readStars() {
   try { return JSON.parse(localStorage.getItem(STAR_KEY) || '[]'); } catch { return []; }
@@ -175,7 +175,7 @@ export function writePref(key, value) {
   try { localStorage.setItem('qlda.' + key, JSON.stringify(value)); } catch { /* bỏ qua */ }
 }
 
-// "Chủ nhật, 22 tháng 11" — thứ viết thường (chỉ hoa chữ đầu câu), tháng bằng chữ số.
+// Ngày dạng chữ
 export function vnDayLine(date = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('vi-VN', { timeZone: VN, weekday: 'long', day: 'numeric', month: 'numeric' })
     .formatToParts(date).map((p) => [p.type, p.value]));
@@ -183,14 +183,13 @@ export function vnDayLine(date = new Date()) {
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${Number(parts.day)} tháng ${Number(parts.month)}`;
 }
 
-// Số đứng đầu câu viết bằng chữ cho dễ đọc ("Hai việc đã trễ hạn"); từ 11 trở lên giữ chữ số.
+// Số viết bằng chữ
 const WORDS = ['Không', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
 export function leadNumber(n) {
   return n >= 0 && n <= 10 ? WORDS[n] : String(n);
 }
 
-// Ngày theo lịch Việt Nam dạng dd/MM (cho chuỗi DateOnly "YYYY-MM-DD" lẫn thời điểm).
-// Ghép tay vì Intl vi-VN của một số trình duyệt dùng dấu "-" thay cho "/".
+// Ngày dạng dd/MM
 export function vnDayMonth(value) {
   if (!value) return '';
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value.slice(8, 10)}/${value.slice(5, 7)}`;
@@ -200,10 +199,7 @@ export function vnDayMonth(value) {
   return `${p.day}/${p.month}`;
 }
 
-/**
- * Nhịp sprint so với kế hoạch tuyến tính (ngày tính theo giờ Việt Nam).
- * N = số ngày từ startDate tới endDate tính cả hai đầu; d = ngày thứ mấy hôm nay (0..N).
- */
+// Nhịp sprint so với kế hoạch
 export function sprintPace(sprint, done, total) {
   const N = Math.max(1, (daysUntil(sprint.endDate) ?? 0) - (daysUntil(sprint.startDate) ?? 0) + 1);
   const d = Math.min(N, Math.max(0, -(daysUntil(sprint.startDate) ?? 0) + 1));
@@ -212,7 +208,7 @@ export function sprintPace(sprint, done, total) {
   const behind = Math.round(total * elapsed - done);
   const pace = d ? done / d : 0;
   const leftAtEnd = Math.max(0, Math.round(total - done - pace * (N - d)));
-  // Sprint chưa có việc thì không có khái niệm chậm/nhanh.
+  // Sprint chưa có việc
   const slow = total > 0 && (behind >= 2 || elapsed - donePct >= 0.15);
   return { N, d, elapsed, donePct, behind, pace, leftAtEnd, slow };
 }
@@ -220,11 +216,7 @@ export function sprintPace(sprint, done, total) {
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 export const priorityRank = (p) => PRIORITY_RANK[p] ?? 1;
 
-/**
- * Việc "Nên làm trước": nhóm đầu tiên có phần tử theo thứ tự trễ hạn → hôm nay →
- * đang làm có hạn gần nhất → chưa làm có hạn gần nhất; trong nhóm sắp theo ưu tiên rồi hạn.
- * Bỏ qua việc đã xong và việc đang chờ duyệt (đang chờ người khác).
- */
+// Chọn việc nên làm trước
 export function pickNextTask(tasks) {
   const open = tasks.filter((t) => t.status === 'todo' || t.status === 'doing');
   const due = (t) => (t.dueAt ? new Date(t.dueAt).getTime() : Infinity);

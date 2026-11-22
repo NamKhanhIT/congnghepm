@@ -6,10 +6,7 @@ import { Icon } from './Icon.jsx';
 import { formatDateTime } from '../lib/constants.mjs';
 import { checkFile, DEFAULT_POLICY, fileToBase64, humanSize, loadFilePolicy } from '../lib/files.mjs';
 
-// Minh chứng hoàn thành công việc: ảnh hoặc tệp đính kèm.
-// Khi báo hoàn thành (chuyển sang chờ duyệt) phải có ít nhất một minh chứng.
-// canDelete (prop) = có quyền "attachment.delete"; ngoài ra máy chủ trả canDelete cho từng tệp
-// (người tải lên được xoá tệp của mình khi công việc chưa hoàn thành).
+// Minh chứng hoàn thành
 export default function EvidencePanel({ taskId, canUpload, canDelete, onChanged }) {
   const [items, setItems] = useState([]);
   const [policy, setPolicy] = useState(DEFAULT_POLICY);
@@ -98,7 +95,7 @@ export default function EvidencePanel({ taskId, canUpload, canDelete, onChanged 
       await load();
       onChanged?.();
     }
-    // Tự ẩn danh sách tiến trình nếu mọi tệp đều thành công.
+    // Ẩn tiến trình khi xong hết
     if (entries.every((entry) => entry.state === 'done')) setTimeout(() => setQueue([]), 1500);
   };
 

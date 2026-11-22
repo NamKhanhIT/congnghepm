@@ -36,7 +36,7 @@ public class SprintsController : ControllerBase
     }
 
     [HttpGet("sprints/{id:guid}/summary")]
-    // Tiến độ của một sprint: tổng số việc, đã xong, còn dở, quá hạn.
+    // Tiến độ sprint
     public async Task<ActionResult<SprintSummaryDto>> Summary(Guid id, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
@@ -95,8 +95,7 @@ public class SprintsController : ControllerBase
         if (sprint.Status != "planned")
             throw ApiException.Conflict("INVALID_STATUS", "Chỉ Sprint ở trạng thái planned mới bắt đầu được.");
 
-        // Ràng buộc duy nhất ux_sprints_one_active chặn có hai Sprint active cùng lúc.
-        // Index là partial unique nên Postgres chặn ngay khi UPDATE, phải bắt lỗi chuyển thành 409.
+        // Chặn hai sprint chạy cùng lúc
         try
         {
             var affected = await _db.Sprints
@@ -128,8 +127,7 @@ public class SprintsController : ControllerBase
         if (sprint.Status != "active")
             throw ApiException.Conflict("INVALID_STATUS", "Chỉ Sprint đang hoạt động mới kết thúc được.");
 
-        // Task chưa hoàn thành giữ nguyên trạng thái và vẫn thuộc Sprint này,
-        // nên lịch sử sprint và danh sách việc dở đều được giữ nguyên.
+        // Việc chưa xong vẫn giữ trong sprint
         await _db.Sprints.Where(s => s.Id == id).ExecuteUpdateAsync(setters => setters
             .SetProperty(s => s.Status, "completed")
             .SetProperty(s => s.UpdatedAt, DateTimeOffset.UtcNow), ct);

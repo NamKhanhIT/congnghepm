@@ -13,7 +13,6 @@ public class TaskItem
     public string Status { get; set; } = "todo";
     public string Priority { get; set; } = "medium";
     public Guid? AssigneeId { get; set; }
-    // FK (project_id, assignee_id) -> project_members(project_id, user_id).
     public ProjectMember? AssigneeMembership { get; set; }
     public Guid CreatedBy { get; set; }
     public DateTimeOffset? DueAt { get; set; }

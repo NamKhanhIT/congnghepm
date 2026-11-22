@@ -44,7 +44,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const passwordRef = useRef(null);
 
-  // Đã đăng nhập thì vào thẳng ứng dụng.
+  // Đã đăng nhập thì vào ứng dụng
   useEffect(() => {
     if (loading || !user) return;
     router.replace(user.mustChangePassword ? '/doi-mat-khau' : '/tong-quan');

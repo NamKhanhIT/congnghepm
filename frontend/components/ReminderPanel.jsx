@@ -7,9 +7,7 @@ import { Icon } from './Icon.jsx';
 import { DateTimeField } from '../lib/date-fields.mjs';
 import { toVnLocalISO, fromVnLocalISO } from '../lib/vn-datetime.mjs';
 
-// Nhắc việc cho một công việc của chính người đang đăng nhập.
-//  - Nhắc gần hạn / quá hạn: tự động theo cài đặt tài khoản (không cần bật ở đây).
-//  - Nhắc theo chu kỳ: mỗi người tự bật cho mình, không áp đặt lên người khác.
+// Nhắc việc của công việc
 const INTERVALS = [
   { value: 15, label: '15 phút' },
   { value: 30, label: '30 phút' },

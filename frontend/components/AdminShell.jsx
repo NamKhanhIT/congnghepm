@@ -10,8 +10,7 @@ import { MotionLayer } from './Motion.jsx';
 import { useSession } from './SessionProvider.jsx';
 import { avatarClass, initials } from '../lib/constants.mjs';
 
-// Khu Quản trị hệ thống: ứng dụng riêng, tông navy để luôn biết đang ở chế độ nào.
-// Chỉ admin hệ thống mới thấy; phải nhập lại mật khẩu (chế độ quản trị có thời hạn).
+// Khung khu quản trị
 const NAV = [
   { group: null, items: [{ href: '/quan-tri', label: 'Tổng quan', icon: 'gauge', exact: true }] },
   { group: 'Người dùng', items: [{ href: '/quan-tri/tai-khoan', label: 'Tài khoản', icon: 'user-list' }] },
@@ -46,7 +45,7 @@ export default function AdminShell({ title, subtitle, actions, children }) {
     document.title = `[Quản trị] ${title ?? 'Quản trị hệ thống'} · QLDA`;
   }, [title]);
 
-  // Đếm ngược chế độ quản trị; hết hạn thì tải lại phiên để hiện cổng nhập mật khẩu.
+  // Đếm ngược chế độ quản trị
   useEffect(() => {
     if (!user?.adminElevated) return undefined;
     const tick = () => {

@@ -35,7 +35,7 @@ export default function ProfilePage() {
 
   const [tab, setTab] = useState('ho-so');
 
-  // Mở đúng tab theo ?tab= (sidebar "Lời mời", chuông "Cấu hình", menu "Bảo mật").
+  // Mở tab theo ?tab=
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab');
     if (wanted && TABS.some((item) => item.key === wanted)) setTab(wanted);
@@ -112,7 +112,7 @@ export default function ProfilePage() {
     event.preventDefault();
     setSavingProfile(true);
     try {
-      // Ảnh đại diện được lưu ngay khi tải lên / gỡ, nên PATCH chỉ gửi họ tên và số điện thoại.
+      // Lưu hồ sơ
       const updated = await api.patch('/profile', {
         fullName: name.trim(),
         phone: phone.trim(),

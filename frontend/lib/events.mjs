@@ -1,6 +1,4 @@
-// Kênh thông báo giữa các trang và khung điều hướng.
-// Khi danh sách không gian làm việc thay đổi (tạo mới), các thành phần khác
-// cần biết để tải lại thay vì phải tải lại cả trang.
+// Sự kiện dùng chung
 
 export const WORKSPACES_CHANGED = 'qlda:workspaces-changed';
 

@@ -4,12 +4,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-// Bộ nhắc việc (Sprint 4). Mỗi lượt quét tạo ba loại nhắc:
-//   - taskDueSoon : công việc sắp đến hạn (theo "nhắc trước" trong cài đặt tài khoản), gửi 1 lần.
-//   - taskOverdue : công việc đã quá hạn, gửi mỗi ngày 1 lần, tối đa OverdueDays ngày.
-//   - taskReminder: nhắc theo chu kỳ mà người dùng tự bật cho từng công việc.
-// Chống gửi trùng: mỗi lần gửi ghi một dòng reminder_deliveries với khoá duy nhất
-// (task, user, kind, slot_key). slot_key chứa hạn chót nên đổi hạn thì nhắc được mở lại.
+// Nhắc việc: gần hạn, quá hạn, theo chu kỳ
 public class ReminderService
 {
     public const int OverdueDays = 3;
@@ -36,13 +31,13 @@ public class ReminderService
         TaskInfo Task, Guid UserId, string Kind, string SlotKey, string Title, string Body,
         TaskReminder? Rule = null, long Slot = -1);
 
-    // Quét và gửi nhắc việc. Trả về số thông báo đã tạo.
+    // Quét và gửi nhắc việc
     public async Task<int> TickAsync(CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
         var candidates = new List<Candidate>();
 
-        // ---- 1. Gần hạn & quá hạn: chỉ lấy công việc chưa xong có hạn trong cửa sổ cần xét ----
+        // Gần hạn và quá hạn
         var horizon = now.AddDays(DueSoonHorizonDays);
         var overdueFloor = now.AddDays(-OverdueDays);
         var deadlineTasks = await _db.Tasks.AsNoTracking()
@@ -56,7 +51,7 @@ public class ReminderService
             var dueKey = task.DueAt.UtcTicks.ToString();
             if (task.DueAt > now)
             {
-                // Gần hạn: báo cho người phụ trách (chưa giao thì báo người tạo).
+                // Gần hạn
                 var target = task.AssigneeId ?? task.CreatedBy;
                 candidates.Add(new Candidate(task, target, ReminderKinds.DueSoon, dueKey,
                     $"Sắp đến hạn: {task.Code} {task.Title}",
@@ -64,7 +59,7 @@ public class ReminderService
             }
             else
             {
-                // Quá hạn: báo người phụ trách và người tạo, mỗi ngày quá hạn một lần.
+                // Quá hạn
                 var day = (int)Math.Floor((now - task.DueAt).TotalDays);
                 var recipients = new HashSet<Guid> { task.CreatedBy };
                 if (task.AssigneeId is not null) recipients.Add(task.AssigneeId.Value);
@@ -77,7 +72,7 @@ public class ReminderService
             }
         }
 
-        // ---- 2. Nhắc theo chu kỳ do người dùng tự bật ----
+        // Nhắc theo chu kỳ
         var rules = await _db.TaskReminders
             .Where(r => r.Enabled && r.Task!.Status != "done" && r.Task.DueAt != null && r.Task.DueAt > now)
             .Select(r => new
@@ -103,7 +98,7 @@ public class ReminderService
             if (next is null) continue;
             var (slot, start) = next.Value;
 
-            // Khoá chứa hạn, chu kỳ và mốc bắt đầu: đổi cấu hình là sang dãy slot mới.
+            // Khoá chống trùng
             candidates.Add(new Candidate(item.Info, rule.UserId, ReminderKinds.Periodic,
                 $"{item.Info.DueAt.UtcTicks}:{rule.IntervalMinutes}:{start.UtcTicks}:{slot}",
                 $"Nhắc việc: {item.Info.Code} {item.Info.Title}",
@@ -113,7 +108,7 @@ public class ReminderService
 
         if (candidates.Count == 0) return 0;
 
-        // ---- 3. Lọc theo cài đặt cá nhân, tư cách thành viên và sổ đã gửi ----
+        // Lọc theo cài đặt và sổ đã gửi
         var projectIds = candidates.Select(c => c.Task.ProjectId).Distinct().ToList();
         var members = (await _db.ProjectMembers.AsNoTracking()
                 .Where(m => projectIds.Contains(m.ProjectId))
@@ -145,7 +140,7 @@ public class ReminderService
 
             var prefs = settings.GetValueOrDefault(c.UserId) ?? new UserSettings();
             if (!IsWanted(prefs, c, now)) continue;
-            // Giờ im lặng: hoãn lại (chưa ghi sổ) để gửi ở lượt quét sau giờ im lặng.
+            // Giờ im lặng thì hoãn
             if (IsQuietHour(prefs, now)) continue;
             toSend.Add(c);
         }
@@ -155,7 +150,7 @@ public class ReminderService
         foreach (var c in toSend)
         {
             Stage(c);
-            // Ghi slot đã nhắc để giao diện hiển thị được lần nhắc kế tiếp.
+            // Lưu slot đã nhắc
             if (c.Rule is not null && c.Slot > c.Rule.LastSlot)
             {
                 c.Rule.LastSlot = c.Slot;
@@ -170,7 +165,7 @@ public class ReminderService
         }
         catch (DbUpdateException)
         {
-            // Có tiến trình khác vừa gửi cùng lượt (vi phạm khoá duy nhất). Lưu lại từng cái một.
+            // Trùng với tiến trình khác thì lưu từng cái
             _db.ChangeTracker.Clear();
             var created = 0;
             foreach (var c in toSend)
@@ -225,11 +220,11 @@ public class ReminderService
 
     private static string Key(Guid taskId, Guid userId, string kind, string slot) => $"{taskId:N}|{userId:N}|{kind}|{slot}";
 
-    // Thời điểm bắt đầu nhắc của một quy tắc: quy tắc riêng, hoặc theo cài đặt tài khoản.
+    // Mốc bắt đầu nhắc
     public static DateTimeOffset StartOf(TaskReminder rule, DateTimeOffset dueAt, UserSettings prefs)
         => rule.StartAt ?? dueAt.AddMinutes(-prefs.ReminderStartBeforeMinutes);
 
-    // Slot hiện tại của quy tắc (null nếu chưa tới giờ bắt đầu hoặc đã qua hạn).
+    // Slot hiện tại
     private static (long Slot, DateTimeOffset Start)? ComputeNextSlot(
         TaskReminder rule, DateTimeOffset dueAt, UserSettings prefs, DateTimeOffset now)
     {
@@ -240,7 +235,7 @@ public class ReminderService
         return (slot, start);
     }
 
-    // Thời điểm dự kiến của lần nhắc theo chu kỳ tiếp theo, để hiển thị trên giao diện.
+    // Lần nhắc tới
     public static DateTimeOffset? NextPeriodicAt(TaskReminder rule, DateTimeOffset? dueAt, UserSettings prefs, DateTimeOffset now)
     {
         if (!rule.Enabled || dueAt is null || dueAt <= now) return null;
@@ -251,7 +246,7 @@ public class ReminderService
         return next <= dueAt ? next : null;
     }
 
-    // Khung giờ im lặng. Khoảng qua đêm (vd. 22:00–07:00) cũng được hỗ trợ.
+    // Giờ im lặng
     public static bool IsQuietHour(UserSettings settings, DateTimeOffset now)
     {
         if (settings.QuietHoursStart is null || settings.QuietHoursEnd is null) return false;
@@ -285,7 +280,7 @@ public class ReminderService
     }
 }
 
-// Tiến trình nền quét nhắc việc mỗi phút.
+// Tiến trình nền quét nhắc việc
 public class ReminderScheduler : BackgroundService
 {
     private readonly IServiceProvider _services;
@@ -316,7 +311,7 @@ public class ReminderScheduler : BackgroundService
                 SystemRuntime.ReminderLastRunAt = DateTimeOffset.UtcNow;
                 SystemRuntime.ReminderLastStatus = "error";
                 SystemRuntime.ReminderLastError = error.GetType().Name;
-                // Không log nội dung nhạy cảm, chỉ ghi loại lỗi.
+                // Chỉ ghi loại lỗi
                 _logger.LogError("Không xử lý được nhắc việc. Loại lỗi: {ErrorType}", error.GetType().Name);
             }
         }

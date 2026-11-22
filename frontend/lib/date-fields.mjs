@@ -2,29 +2,22 @@
 import React,{useRef} from 'react';
 import {formatVnDate,toLocalISO} from './vn-datetime.mjs';
 
-// Mở bộ chọn ngày/giờ gốc của trình duyệt.
-// showPicker() là API chính thức (Chrome/Edge 99+, Firefox 101+, Safari 16+) nhưng
-// bị từ chối nếu không có "user activation" (NotAllowedError).
-// Vì vậy ta gắn vào onPointerDown (sự kiện luôn đi kèm user gesture) và có
-// chuỗi fallback: showPicker() -> click() -> focus().
+// Mở bộ chọn ngày giờ
 function openNativePicker(el){
   if(!el) return false;
   try{
     if(typeof el.showPicker==='function'){ el.showPicker(); return true; }
   }catch{
-    // bỏ qua, thử cách tiếp theo
+    // Thử cách khác
   }
   try{ el.click(); return true; }catch{
-    // bỏ qua
   }
   try{ el.focus(); }catch{
-    // bỏ qua
   }
   return false;
 }
 
-// Hook gắn vào nút bấm: pointerdown có gesture chắc chắn, click dùng cho bàn phím.
-// Bộ đếm để không gọi showPicker hai lần cho cùng một lần bấm chuột.
+// Hook mở bộ chọn
 function usePickerTrigger(open){
   const last=useRef(0);
   return {
@@ -33,9 +26,7 @@ function usePickerTrigger(open){
   };
 }
 
-// Ô nhập ngày. Hiển thị theo định dạng Việt Nam DD-MM-YYYY.
-// Mặc định giá trị phát ra cũng là DD-MM-YYYY; đặt iso=true để phát ra
-// chuỗi ISO YYYY-MM-DD (dùng cho các API nhận DateOnly).
+// Ô nhập ngày
 export function DateField({value='',onInput,onChange,disabled,className='input',style,iso=false,...props}) {
   const native=useRef(null);
   const text=/^\d{4}-\d{2}-\d{2}$/.test(String(value))?formatVnDate(value):value;
@@ -58,19 +49,12 @@ export function TimeField({value='',onInput,onChange,className='input',...props}
     React.createElement('input',{ref:native,type:'time',className:'native-time',lang:'vi-VN',step:60,value:time,disabled:props.disabled,tabIndex:-1,'aria-label':'Bộ chọn giờ Việt Nam',onChange:emit}));
 }
 
-// Ô nhập ngày giờ theo định dạng Việt Nam: DD-MM-YYYY và HH:mm.
-// Giá trị trao đổi với form là chuỗi ISO cục bộ "YYYY-MM-DDTHH:mm" (giờ Việt Nam),
-// đúng bằng giá trị mà input type=datetime-local gửi lên.
-//
-// Mỗi nút bấm dùng một input native riêng (type="date" / type="time") đặt ngay
-// trong .datetime-part (đã position:relative) và trùng đúng vị trí nút bấm.
-// Nhờ vậy popup của trình duyệt mở ngay dưới nút thay vì mở lệch ra ngoài màn hình.
+// Ô nhập ngày giờ
 export function DateTimeField({value='',onInput,onChange,disabled,className='input',id,style,...props}) {
   const nativeDate=useRef(null);
   const nativeTime=useRef(null);
   const text=String(value??'');
-  // Giá trị form luôn ở dạng ISO cục bộ "YYYY-MM-DDTHH:mm" (giờ Việt Nam).
-  // Cắt trực tiếp từ chuỗi gốc để không bị lệch ngày do đổi múi giờ.
+  // Giá trị dạng YYYY-MM-DDTHH:mm
   const isoMatch=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(text);
   const day=isoMatch?`${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`:'';
   const time=isoMatch?.[4]||'';

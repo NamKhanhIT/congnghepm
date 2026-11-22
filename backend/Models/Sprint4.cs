@@ -1,7 +1,6 @@
 namespace QuanLyDuAn.Api.Models;
 
-// Một lần đã gửi nhắc việc. Khoá (TaskId, UserId, Kind, SlotKey) là duy nhất nên
-// cùng một lượt nhắc không bao giờ được gửi hai lần, kể cả khi chạy nhiều tiến trình.
+// Lần gửi nhắc việc
 public class ReminderDelivery
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -12,7 +11,7 @@ public class ReminderDelivery
     public DateTimeOffset SentAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-// Các loại nhắc việc.
+// Loại nhắc việc
 public static class ReminderKinds
 {
     public const string Periodic = "taskReminder";

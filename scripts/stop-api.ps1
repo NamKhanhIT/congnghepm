@@ -1,22 +1,12 @@
 ﻿<#
 .SYNOPSIS
-    Dừng tiến trình QuanLyDuAn.Api đang chạy để giải phóng file .exe bị khoá.
-
-.DESCRIPTION
-    Khi `dotnet build` hoặc `dotnet run` chạy trong khi bản build trước còn đang
-    chạy nền, Windows khoá file `QuanLyDuAn.Api.exe` và build thất bại với
-    MSB3027 / MSB3021. Script này dừng đúng tiến trình đang giữ file đó
-    (đối chiếu theo đường dẫn đầy đủ nên không đụng tới tiến trình khác),
-    rồi chờ một chút cho hệ điều hành giải phóng khoá.
-
-    Script được build của backend gọi tự động qua MSBuild target
-    `StopStaleApiProcess`, và cũng có thể chạy tay:
-
-        powershell -ExecutionPolicy Bypass -File .\scripts\stop-api.ps1
+    Dừng QuanLyDuAn.Api đang chạy trước khi build
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\scripts\stop-api.ps1
 #>
 [CmdletBinding()]
 param(
-    # Đường dẫn tới file .exe cần dừng. Bỏ trống để dừng mọi QuanLyDuAn.Api.
+    # Đường dẫn exe cần dừng (trống = dừng tất cả)
     [string]$ExePath = ''
 )
 
@@ -30,7 +20,7 @@ if (-not $processes) {
 
 $stopped = 0
 foreach ($process in $processes) {
-    # Chỉ dừng tiến trình giữ đúng file đang bị khoá.
+    # Chỉ dừng đúng tiến trình
     if ($ExePath) {
         try {
             if ($process.Path -ne $ExePath) { continue }
@@ -47,7 +37,7 @@ foreach ($process in $processes) {
 }
 
 if ($stopped -gt 0) {
-    # Chờ hệ điều hành thu hồi khoá file trước khi build tiếp.
+    # Chờ giải phóng file
     Start-Sleep -Milliseconds 500
     Write-Verbose "Da dung $stopped tien trinh QuanLyDuAn.Api."
 }

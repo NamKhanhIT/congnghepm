@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-// Hoạt ảnh Lottie cho panel phải trang đăng nhập.
-// - File hoạt ảnh tự host: /public/lottie/sprint-board.json (tự vẽ theo màu hệ thống, không vướng giấy phép).
-//   Muốn dùng hoạt ảnh tải từ LottieFiles (ví dụ "Task list" — Lottie Simple License), đặt file .json vào
-//   public/lottie/ rồi đổi ANIMATION_SRC.
-// - Trình phát lottie-web nạp từ cdnjs chỉ khi màn hình ≥ 960px, nên điện thoại không tải gì.
-// - Tôn trọng prefers-reduced-motion: dừng ở một khung tĩnh. Tạm dừng khi tab bị ẩn.
+// Hoạt ảnh trang đăng nhập
 const ANIMATION_SRC = '/lottie/sprint-board.json';
 const PLAYER_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js';
 const STILL_FRAME = 120;
@@ -76,7 +71,7 @@ export default function LoginLottie() {
   );
 }
 
-// Khung tĩnh dự phòng khi không tải được trình phát (mất mạng) — cùng bố cục với hoạt ảnh.
+// Khung tĩnh dự phòng
 function StaticBoard() {
   const cols = [80, 210, 340];
   return (

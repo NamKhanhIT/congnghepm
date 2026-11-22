@@ -40,7 +40,7 @@ public class InvitationsController : ControllerBase
         if (role is not ("manager" or "member"))
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
 
-        // Tìm người dùng 
+        // Tìm người dùng
         var target = await _db.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == identifier.ToLowerInvariant(), ct)
@@ -58,7 +58,7 @@ public class InvitationsController : ControllerBase
 
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
 
-        // Người được mời phải thuộc không gian làm việc chứa dự án.
+        // Người được mời phải thuộc không gian làm việc
         var inWorkspace = await _db.WorkspaceMembers
             .AnyAsync(m => m.WorkspaceId == project.WorkspaceId && m.UserId == target.Id, ct);
         if (!inWorkspace)

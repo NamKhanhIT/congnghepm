@@ -3,7 +3,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Data;
 
-// Mapping bám sát database/001_init.sql : tên bảng, cột, khóa chính,
+// Ánh xạ bảng theo database/*.sql
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
@@ -44,9 +44,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.PasswordHash).IsRequired();
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-            // ux_users_email là UNIQUE INDEX theo biểu thức lower(trim(email)) — EF Core 10
-            // không biểu đạt được index biểu thức, nên index này do 001_init.sql tạo.
-            // Email luôn được chuẩn hoá (trim + lower) trước khi lưu nên tính duy nhất vẫn đúng.
+            // Index email do 001_init.sql tạo
             e.HasIndex(x => x.Email).HasDatabaseName("ix_users_email_lookup");
             e.Property(x => x.Phone).HasMaxLength(20);
             e.Property(x => x.AvatarUrl).HasColumnName("avatar_url");
@@ -75,7 +73,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         });
 
-        // ---- Sprint 4 (database/005_sprint4.sql) ----
+        // Sprint 4
         b.Entity<ReminderDelivery>(e =>
         {
             e.ToTable("reminder_deliveries");
@@ -104,9 +102,7 @@ public class AppDbContext : DbContext
                 .HasDatabaseName("ux_project_permissions_project_user_permission");
             e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_project_permissions_project");
             e.HasIndex(x => x.UserId).HasDatabaseName("ix_project_permissions_user");
-            // FOREIGN KEY (project_id, user_id) REFERENCES project_members(project_id, user_id)
-            // Dùng quan hệ tới ProjectMember vì khóa ngoại gộp chiếm ProjectId và UserId,
-            // không thể map thêm quan hệ tới User với cùng cột khóa.
+            // Khoá ngoại tới project_members
             e.HasOne<ProjectMember>()
                 .WithMany()
                 .HasForeignKey(x => new { x.ProjectId, x.UserId })
@@ -195,7 +191,7 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.UploadedByUser).WithMany().HasForeignKey(x => x.UploadedBy);
         });
 
-        // ---- Quản trị hệ thống (database/004_admin.sql) ----
+        // Quản trị hệ thống
         b.Entity<AuditLog>(e =>
         {
             e.ToTable("audit_logs");
@@ -204,8 +200,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.Action).HasMaxLength(60).IsRequired();
             e.Property(x => x.Metadata).HasColumnType("jsonb");
             e.HasIndex(x => x.OccurredAt).HasDatabaseName("ix_audit_time");
-            // Khai báo khoá ngoại actor_id → users để EF ghi user trước rồi mới ghi nhật ký
-            // (vd. khi đăng ký: bản ghi audit trỏ tới chính user vừa tạo trong cùng SaveChanges).
+            // Khoá ngoại actor_id tới users
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -283,12 +278,12 @@ public class AppDbContext : DbContext
             e.Property(x => x.Role).HasMaxLength(20).IsRequired();
             e.Property(x => x.JoinedAt).HasColumnName("joined_at");
             e.HasIndex(x => x.UserId).HasDatabaseName("ix_project_members_user_id");
-            // FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id)
+            // Khoá ngoại tới projects
             e.HasOne(x => x.Project).WithMany(p => p.Members)
                 .HasForeignKey(x => new { x.ProjectId, x.WorkspaceId })
                 .HasPrincipalKey(p => new { p.Id, p.WorkspaceId });
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
-            // FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_members(workspace_id, user_id)
+            // Khoá ngoại tới workspace_members
             e.HasOne<WorkspaceMember>()
                 .WithMany()
                 .HasForeignKey(x => new { x.WorkspaceId, x.UserId })
@@ -306,7 +301,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_sprints_project_id");
-            // ux_sprints_one_active ON sprints(project_id) WHERE status = 'active'
+            // Chỉ một sprint active mỗi dự án
             e.HasIndex(x => x.ProjectId).IsUnique().HasDatabaseName("ux_sprints_one_active")
                 .HasFilter("status = 'active'");
             e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_sprints_id_project_id");
@@ -335,10 +330,10 @@ public class AppDbContext : DbContext
             e.HasIndex(x => x.SprintId).HasDatabaseName("ix_tasks_sprint_id");
             e.HasIndex(x => x.AssigneeId).HasDatabaseName("ix_tasks_assignee_id");
             e.HasOne(x => x.Project).WithMany(p => p.Tasks).HasForeignKey(x => x.ProjectId);
-            // FOREIGN KEY (sprint_id, project_id) REFERENCES sprints(id, project_id)
+            // Khoá ngoại tới sprints
             e.HasOne(x => x.Sprint).WithMany().HasForeignKey(x => new { x.SprintId, x.ProjectId })
                 .HasPrincipalKey(s => new { s.Id, s.ProjectId });
-            // FOREIGN KEY (project_id, assignee_id) REFERENCES project_members(project_id, user_id)
+            // Khoá ngoại tới project_members
             e.HasOne(x => x.AssigneeMembership).WithMany()
                 .HasForeignKey(x => new { x.ProjectId, x.AssigneeId })
                 .HasPrincipalKey(m => new { m.ProjectId, m.UserId });
@@ -424,7 +419,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
             e.Property(x => x.ReceivedAt).HasColumnName("received_at");
             e.HasIndex(x => x.DeliveryId).IsUnique().HasDatabaseName("ux_github_pushes_delivery_id");
-            // FOREIGN KEY (delivery_id, repository_id) REFERENCES github_deliveries(id, repository_id)
+            // Khoá ngoại tới github_deliveries
             e.HasOne(x => x.Delivery).WithMany()
                 .HasForeignKey(x => new { x.DeliveryId, x.RepositoryId })
                 .HasPrincipalKey(d => new { d.Id, d.RepositoryId });
@@ -439,11 +434,11 @@ public class AppDbContext : DbContext
             e.Property(x => x.LinkedBy).HasColumnName("linked_by");
             e.Property(x => x.LinkedAt).HasColumnName("linked_at");
             e.HasIndex(x => x.CommitId).HasDatabaseName("ix_task_commits_commit_id");
-            // FOREIGN KEY (task_id, project_id) REFERENCES tasks(id, project_id)
+            // Khoá ngoại tới tasks
             e.HasOne(x => x.Task).WithMany(t => t.TaskCommits)
                 .HasForeignKey(x => new { x.TaskId, x.ProjectId })
                 .HasPrincipalKey(t => new { t.Id, t.ProjectId });
-            // FOREIGN KEY (commit_id, project_id) REFERENCES github_commits(id, project_id)
+            // Khoá ngoại tới github_commits
             e.HasOne(x => x.Commit).WithMany(c => c.TaskCommits)
                 .HasForeignKey(x => new { x.CommitId, x.ProjectId })
                 .HasPrincipalKey(c => new { c.Id, c.ProjectId });
@@ -452,14 +447,14 @@ public class AppDbContext : DbContext
         ApplySnakeCaseColumns(b);
     }
 
-    // 001_init.sql tạo cột theo quy ước snake_case (id, email, full_name...).
+    // Đổi tên cột sang snake_case
     private static void ApplySnakeCaseColumns(ModelBuilder b)
     {
         foreach (var entity in b.Model.GetEntityTypes())
         {
             foreach (var property in entity.GetProperties())
             {
-                // Tên cột đang dùng mặc định (chưa map thủ công) mới cần chuyển.
+                // Bỏ qua cột đã map thủ công
                 if (property.GetColumnName() != property.Name) continue;
                 property.SetColumnName(ToSnakeCase(property.Name));
             }

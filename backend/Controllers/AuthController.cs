@@ -41,12 +41,12 @@ public class AuthController : ControllerBase
         var user = await _auth.GetUserAsync(userId.Value, User.SessionId(), ct);
         if (user is null) throw ApiException.Unauthorized();
 
-        // CSRF to Cookie
+        // Lấy CSRF từ cookie
         var csrf = Request.Cookies[AuthService.CsrfCookieName] ?? string.Empty;
         return Ok(new SessionDto(user, csrf));
     }
 
-    // Đổi mật khẩu 
+    // Đổi mật khẩu
     [HttpPost("change-password")]
     public async Task<ActionResult<UserDto>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
@@ -54,7 +54,7 @@ public class AuthController : ControllerBase
         return Ok(await _auth.ChangePasswordAsync(userId, User.SessionId(), request, ct));
     }
 
-    // Lưu sessions
+    // Danh sách phiên đăng nhập
     [HttpGet("sessions")]
     public async Task<IActionResult> Sessions([FromServices] AppDbContext db, CancellationToken ct)
     {

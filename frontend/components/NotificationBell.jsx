@@ -6,8 +6,7 @@ import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { formatDateTime } from '../lib/constants.mjs';
 
-// Chuông thông báo trên thanh trên cùng: hiện số chưa đọc,
-// bấm vào một thông báo sẽ mở thẳng tài nguyên đích (công việc / dự án / lời mời).
+// Chuông thông báo
 const POLL_MS = 30000;
 
 const KIND_ICON = {
@@ -39,18 +38,18 @@ export default function NotificationBell() {
       setItems(Array.isArray(data?.items) ? data.items : []);
       setUnread(Number(data?.unreadCount) || 0);
     } catch {
-      // Không hiện thông báo lỗi: chuông là thành phần phụ, lỗi mạng không nên chặn giao diện.
+      // Bỏ qua lỗi
     }
   }, []);
 
-  // Nạp ngay khi mount rồi quét định kỳ để thông báo mới hiện kịp thời.
+  // Tải thông báo định kỳ
   useEffect(() => {
     load();
     const timer = setInterval(load, POLL_MS);
     return () => clearInterval(timer);
   }, [load]);
 
-  // Đóng popover khi bấm ra ngoài hoặc nhấn Esc.
+  // Đóng khi bấm ra ngoài hoặc Esc
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (event) => {
@@ -86,7 +85,7 @@ export default function NotificationBell() {
     }
   };
 
-  // Đường dẫn điều hướng tùy theo loại tài nguyên mà thông báo trỏ tới.
+  // Đường dẫn theo loại thông báo
   const hrefFor = (item) => {
     if (item.targetKind === 'task' && item.targetId && item.projectId) {
       return `/du-an/${item.projectId}?task=${item.targetId}`;

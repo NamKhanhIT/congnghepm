@@ -8,7 +8,7 @@ using QuanLyDuAn.Api.Models;
 
 namespace QuanLyDuAn.Api.Services;
 
-// Quản lý tài khoản, phiên đăng nhập và CSRF. Chỉ lưu hash mật khẩu, hash token phiên và hash CSRF trong database.
+// Tài khoản, phiên đăng nhập và CSRF
 public class AuthService
 {
     public const string SessionCookieName = "qlda_session";
@@ -50,7 +50,7 @@ public class AuthService
 
     public string HashPassword(User user, string password) => _hasher.HashPassword(user, password);
 
-    // Kiểm tra độ dài theo OWASP: tối thiểu theo cấu hình, tối đa đủ dài cho passphrase, không ép tổ hợp ký tự.
+    // Kiểm tra độ dài mật khẩu
     public static void ValidatePassword(string password, int minLength)
     {
         if (string.IsNullOrEmpty(password) || password.Length < minLength)
@@ -106,11 +106,11 @@ public class AuthService
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
         var now = DateTimeOffset.UtcNow;
 
-        // Thông báo chung cho sai email, sai mật khẩu và tài khoản đã khoá — không tiết lộ tài khoản tồn tại.
+        // Thông báo lỗi chung
         var invalid = ApiException.Unauthorized("Email hoặc mật khẩu không đúng.");
         if (user is null) throw invalid;
 
-        // Khoá tạm theo tài khoản (không theo IP) sau nhiều lần sai liên tiếp.
+        // Khoá tạm khi sai nhiều lần
         if (user.LockedUntil is { } lockedUntil && lockedUntil > now)
             throw new ApiException(429, "TOO_MANY_ATTEMPTS", "Bạn đã thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.");
 
@@ -184,8 +184,7 @@ public class AuthService
         return ToDto(user, session);
     }
 
-    // Người dùng tự đổi mật khẩu (kể cả khi đang bị buộc đổi ở lần đăng nhập đầu).
-    // Các phiên khác bị thu hồi; phiên hiện tại được giữ lại.
+    // Đổi mật khẩu
     public async Task<UserDto> ChangePasswordAsync(Guid userId, Guid? currentSessionId, ChangePasswordRequest request, CancellationToken ct = default)
     {
         var security = await _settings.GetSecurityAsync(ct);
@@ -212,7 +211,7 @@ public class AuthService
         return ToDto(user, current);
     }
 
-    // Vào "chế độ quản trị": admin nhập lại mật khẩu, phiên được đánh dấu nâng quyền có thời hạn.
+    // Nâng quyền admin
     public async Task<UserDto> ElevateAsync(Guid userId, Guid sessionId, string password, CancellationToken ct = default)
     {
         var security = await _settings.GetSecurityAsync(ct);
@@ -229,9 +228,7 @@ public class AuthService
         return ToDto(user, session);
     }
 
-    // Kiểm tra lại mật khẩu khi đã đăng nhập (vào chế độ quản trị, đổi mật khẩu).
-    // Dùng chung bộ đếm sai và khoá tạm với đăng nhập; khi bị khoá thì thu hồi luôn phiên hiện tại
-    // để kẻ đã chiếm phiên không thể dò mật khẩu tiếp.
+    // Kiểm tra mật khẩu, khoá khi sai nhiều lần
     private async Task VerifyPasswordWithLockoutAsync(
         User user, string? password, SecuritySettings security, Guid? sessionId,
         string failureAction, string wrongMessage, CancellationToken ct)
@@ -282,7 +279,7 @@ public class AuthService
         await _db.SaveChangesAsync(ct);
     }
 
-    // So khớp CSRF bằng hash, dùng phép so sánh cố định thời gian.
+    // So khớp CSRF
     public static bool CsrfMatches(string expectedHash, string? providedToken)
     {
         if (string.IsNullOrEmpty(providedToken)) return false;

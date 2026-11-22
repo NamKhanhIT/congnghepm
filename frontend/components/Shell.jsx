@@ -27,13 +27,7 @@ function Count({ value, hot }) {
   return <span className={`sb-cnt${hot ? ' hot' : ''}`}>{value > 99 ? '99+' : value}</span>;
 }
 
-/**
- * Khung ứng dụng: sidebar theo ngữ cảnh + thanh trên cùng.
- * Mọi người dùng thấy cùng một khung; vài mục chỉ hiện khi có vai trò phù hợp
- * (Chờ tôi duyệt — trưởng dự án; Cài đặt không gian — chủ không gian; Quản trị hệ thống — admin).
- */
-// createVariant: 'primary' (nút cam) | 'secondary' — trang đã có nút cam riêng (Tổng quan) truyền 'secondary'.
-// crumbs rỗng: thông báo hệ thống loại info/bảo trì hiện thành một dòng chữ trong topbar thay cho banner.
+// Khung ứng dụng: sidebar và thanh trên cùng
 export default function Shell({ children, crumbs = [], wide = true, createVariant = 'primary' }) {
   const { user, logout } = useSession();
   const pathname = usePathname();
@@ -48,7 +42,7 @@ export default function Shell({ children, crumbs = [], wide = true, createVarian
   const [currentWs, setCurrentWs] = useState(null);
   const gPressed = useRef(0);
 
-  // Bắt buộc đổi mật khẩu (tài khoản được cấp mật khẩu tạm).
+  // Bắt buộc đổi mật khẩu
   useEffect(() => {
     if (user?.mustChangePassword) router.replace('/doi-mat-khau');
   }, [user, router]);
@@ -74,7 +68,7 @@ export default function Shell({ children, crumbs = [], wide = true, createVarian
     };
   }, [loadNav]);
 
-  // Không gian hiện tại: theo URL, rồi theo lựa chọn đã lưu, rồi không gian đầu tiên.
+  // Không gian hiện tại
   useEffect(() => {
     if (!nav) return;
     const wsMatch = pathname.match(/^\/khong-gian\/([0-9a-f-]{36})/i);
@@ -91,7 +85,7 @@ export default function Shell({ children, crumbs = [], wide = true, createVarian
     setCollapsed((value) => { writePref('sb-collapsed', !value); return !value; });
   }, []);
 
-  // Phím tắt: Ctrl/⌘+K mở bảng lệnh, Ctrl+[ thu gọn sidebar, "g" rồi t/m/d/n để chuyển trang.
+  // Phím tắt
   useEffect(() => {
     const onKey = (event) => {
       const tag = event.target?.tagName;

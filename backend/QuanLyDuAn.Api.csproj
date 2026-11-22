@@ -3,18 +3,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Chuỗi kết nối và bí mật lưu bằng User Secrets, không nằm trong mã nguồn. -->
     <UserSecretsId>quanlyduan-api</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
   </ItemGroup>
-
-  <!--
-    Bản build trước còn chạy nền sẽ khoá file QuanLyDuAn.Api.exe trên Windows,
-    khiến build mới thất bại với MSB3027 / MSB3021. Target này dừng đúng tiến
-    trình đang giữ file trước khi build, nên `dotnet build` luôn chạy được.
-  -->
   <Target Name="StopStaleApiProcess" BeforeTargets="BeforeBuild">
     <PropertyGroup>
       <_ApiExePath>$([System.IO.Path]::GetFullPath('$(TargetDir)$(AssemblyName).exe'))</_ApiExePath>

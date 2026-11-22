@@ -7,7 +7,7 @@ import { useToast } from './ToastProvider.jsx';
 
 const COLUMNS = ['todo', 'doing', 'review', 'done'];
 
-/** Bảng công việc dạng cột (Trello): kéo thả hoặc dùng nút chuyển trạng thái trên thẻ. */
+/* Bảng Kanban */
 export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, onCreate }) {
   const { push } = useToast();
   const [dragId, setDragId] = useState(null);
@@ -56,7 +56,7 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
             {list.map((task) => {
               const due = dueMeta(task.dueAt);
               const priority = priorityMeta(task.priority);
-              // Chỉ hiện nút chuyển trạng thái mà server thực sự cho phép.
+              // Trạng thái có thể chuyển
               const targets = allowedTransitions(task.status, canManage);
               return (
                 <article

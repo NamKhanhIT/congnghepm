@@ -16,8 +16,8 @@ public class User
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    // ---- Quản trị hệ thống (004_admin.sql) ----
-    // 'user' hoặc 'admin'. Không ảnh hưởng quyền trong dự án: admin không mặc nhiên là thành viên dự án nào.
+    // Quản trị hệ thống
+    // Vai trò hệ thống: user hoặc admin
     public string SystemRole { get; set; } = "user";
     public bool MustChangePassword { get; set; }
     public int FailedLoginCount { get; set; }
@@ -45,10 +45,10 @@ public class Session
     public DateTimeOffset? RevokedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    // ---- 004_admin.sql ----
+    // Quản trị hệ thống
     public string? Ip { get; set; }
     public string? UserAgent { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
-    // Hạn "chế độ quản trị" sau khi admin nhập lại mật khẩu.
+    // Hạn chế độ quản trị
     public DateTimeOffset? AdminElevatedUntil { get; set; }
 }

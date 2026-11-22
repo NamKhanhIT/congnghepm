@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon.jsx';
 import Logo from '../../components/Logo.jsx';
 import { useSession } from '../../components/SessionProvider.jsx';
 
-// Đặt mật khẩu mới — bắt buộc khi tài khoản được quản trị viên cấp mật khẩu tạm.
+// Đổi mật khẩu tạm
 export default function ChangePasswordPage() {
   const router = useRouter();
   const { user, loading, refresh, logout } = useSession();

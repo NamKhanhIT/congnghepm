@@ -1,18 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Nạp dữ liệu mẫu (demo) vào cơ sở dữ liệu PostgreSQL của dự án.
-
-.DESCRIPTION
-    Gọi psql để chạy database/003_seed_demo.sql. Script tự dò đường dẫn psql,
-    đọc mật khẩu từ user-secrets của backend (không hard-code), và bỏ qua
-    tệp pgpass.conf để tránh nó ghi đè mật khẩu đúng.
-
-    Sau khi nạp xong, đăng nhập được bằng 3 tài khoản:
-      namkhanh@cnpm.vn  - Nguyễn Nam Khánh  - trưởng dự án
-      symao@cnpm.vn    - Nguyễn Sỹ Mao    - thành viên
-      huuquyen@cnpm.vn - Nguyễn Hữu Quyền - thành viên
-    Mật khẩu chung: Demo@2026!
-
+    Nạp dữ liệu demo (database/003_seed_demo.sql)
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo-sql.ps1
 #>
@@ -31,7 +19,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $sqlFile = Join-Path $root 'database\003_seed_demo.sql'
 if (-not (Test-Path $sqlFile)) { throw "Không tìm thấy file seed: $sqlFile" }
 
-# --- Tìm psql ---
+# Tìm psql
 $psqlExe = $null
 $cmd = Get-Command psql -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($cmd) { $psqlExe = $cmd.Source }
@@ -42,7 +30,7 @@ if (-not $psqlExe) {
 }
 if (-not $psqlExe) { throw 'Không tìm thấy psql.exe. Cài PostgreSQL hoặc thêm vào PATH.' }
 
-# --- Lấy mật khẩu từ user-secrets của backend ---
+# Lấy mật khẩu từ user-secrets
 $secret = & dotnet user-secrets list --project (Join-Path $root 'backend\QuanLyDuAn.Api.csproj') 2>$null |
     Where-Object { $_ -like 'ConnectionStrings:Default*' } |
     Select-Object -First 1
@@ -52,8 +40,7 @@ $conn = ($secret -split '=', 2)[1]
 $password = ($conn -split ';' | Where-Object { $_ -like 'Password=*' } | Select-Object -First 1) -replace '^Password=', ''
 if (-not $password) { throw 'Không tìm thấy Password trong chuỗi kết nối.' }
 
-# --- Chạy psql ---
-# PGPASSWORDFILE=NUL để pgpass.conf không ghi đè mật khẩu đúng.
+# Chạy psql
 $env:PGPASSWORD = $password
 $env:PGPASSWORDFILE = 'NUL'
 

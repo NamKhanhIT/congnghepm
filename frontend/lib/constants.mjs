@@ -1,4 +1,4 @@
-// Hằng số nghiệp vụ dùng chung cho cả frontend.
+// Hằng số dùng chung
 export const TASK_STATUSES = [
   { value: 'todo', label: 'Chưa làm', icon: 'list', badge: 'b-neu' },
   { value: 'doing', label: 'Đang làm', icon: 'activity', badge: 'b-info' },
@@ -26,7 +26,7 @@ export function statusMeta(value) {
   return TASK_STATUSES.find((s) => s.value === value) ?? TASK_STATUSES[0];
 }
 
-// Các cặp trạng thái được phép đi qua — phải khớp với IsKnownTransition ở TasksController.
+// Các bước chuyển trạng thái hợp lệ
 export const TASK_TRANSITIONS = {
   todo: ['doing'],
   doing: ['review', 'todo'],
@@ -34,10 +34,10 @@ export const TASK_TRANSITIONS = {
   done: [],
 };
 
-// Nghiệm thu hoặc trả lại task đã ở review chỉ trưởng dự án mới làm được.
+// Bước chỉ trưởng dự án làm được
 const MANAGER_ONLY_TRANSITIONS = new Set(['review>done', 'review>doing']);
 
-/** Danh sách trạng thái đích hợp lệ từ trạng thái hiện tại, đã lọc theo quyền. */
+/* Trạng thái có thể chuyển */
 export function allowedTransitions(status, isManager) {
   return (TASK_TRANSITIONS[status] ?? []).filter(
     (next) => isManager || !MANAGER_ONLY_TRANSITIONS.has(`${status}>${next}`),

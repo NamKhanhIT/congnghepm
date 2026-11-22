@@ -1,6 +1,6 @@
 'use client';
 
-// Mảnh giao diện nhỏ dùng lại nhiều nơi: trạng thái, ưu tiên, avatar, drawer, biểu đồ gọn.
+// Thành phần giao diện dùng chung
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon.jsx';
@@ -54,7 +54,7 @@ export function ProgressBar({ value, total, tone = '' }) {
   );
 }
 
-// Thanh xếp chồng 4 trạng thái kèm chú thích.
+// Thanh trạng thái
 export function StatusStack({ counts, showLegend = true }) {
   const total = (counts.todo ?? 0) + (counts.doing ?? 0) + (counts.review ?? 0) + (counts.done ?? 0);
   const parts = [
@@ -79,7 +79,7 @@ export function StatusStack({ counts, showLegend = true }) {
   );
 }
 
-// Biểu đồ cột nhỏ bằng SVG (không thư viện). Dùng cho số liệu theo tuần.
+// Biểu đồ cột nhỏ
 export function MiniBars({ data, valueKey, labelKey = 'label', height = 96, unit = '' }) {
   const max = Math.max(1, ...data.map((d) => d[valueKey] ?? 0));
   const w = 100 / Math.max(1, data.length);
@@ -100,7 +100,7 @@ export function MiniBars({ data, valueKey, labelKey = 'label', height = 96, unit
   );
 }
 
-// Drawer bên phải cho form tạo mới / chi tiết — không đẩy nội dung trang xuống.
+// Drawer bên phải
 export function Drawer({ open, title, subtitle, onClose, children, footer, width = 480 }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -129,7 +129,7 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, width
   ), document.body);
 }
 
-// Trạng thái rỗng gọn: một dòng + một hành động.
+// Trạng thái rỗng
 export function EmptyLine({ icon = 'inbox', text, action }) {
   return (
     <div className="empty-line">

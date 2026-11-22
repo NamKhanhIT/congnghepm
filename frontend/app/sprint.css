@@ -1,13 +1,10 @@
-/* ==========================================================================
-   Sprint 1 + Sprint 2 — bổ sung giao diện cho luồng quản lý dự án, sprint và task.
-   Dùng lại màu, typography và khoảng cách của bộ thiết kế đã duyệt.
-   ========================================================================== */
+/* Sprint 1-2: dự án, sprint, task */
 
-/* ---------- thương hiệu ---------- */
+/* Thương hiệu */
 .logo{border-radius:12px}
 .navempty{font-size:13px;color:var(--ink-4);padding:4px 10px 8px;margin:0}
 
-/* ---------- thẻ dự án trong lưới ---------- */
+/* Thẻ dự án trong lưới */
 .pcard{display:flex;flex-direction:column;color:inherit;text-decoration:none;transition:border-color .14s,box-shadow .14s,transform .14s}
 .pcard:hover{border-color:var(--primary-200);box-shadow:0 6px 18px rgba(14,39,72,.10);transform:translateY(-1px)}
 .pcard .card-b{display:flex;flex-direction:column;gap:12px;flex:1}
@@ -18,7 +15,7 @@
 .pcard-stat.warn b{color:var(--bad)}
 .pcard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 
-/* ---------- dải chỉ số tổng quan ---------- */
+/* Dải chỉ số tổng quan */
 .ov-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:stretch}
 .ov-panel{background:linear-gradient(140deg,#143560 0%,#0A1D37 100%);border-radius:var(--r-lg);padding:24px 26px;color:#E4ECF7;display:flex;flex-direction:column;gap:14px;justify-content:center;box-shadow:var(--sh)}
 .ov-panel h2{font-size:24px;line-height:1.3;font-weight:700;color:#fff;margin:0}
@@ -32,7 +29,7 @@
 .stkbar>i{display:block;height:100%}
 .stkbar .s-todo{background:#9AA9BD}.stkbar .s-doing{background:var(--primary)}.stkbar .s-review{background:#D18B00}.stkbar .s-done{background:var(--ok)}
 
-/* ---------- sprint ---------- */
+/* Sprint */
 .sprint-card{border-left:4px solid var(--line-strong)}
 .sprint-card.is-active{border-left-color:var(--primary)}
 .sprint-card.is-completed{border-left-color:var(--ok)}
@@ -54,14 +51,14 @@
 .slist-i .ttl{font-weight:600;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slist-i.done .ttl{color:var(--ink-3);text-decoration:line-through}
 
-/* ---------- việc của tôi ---------- */
+/* Việc của tôi */
 .myrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 18px;border-top:1px solid var(--line-soft);min-width:0}
 .myrow:first-child{border-top:0}
 .myrow:hover{background:var(--surface-2)}
 .myrow .ttl{font-weight:600;color:var(--ink);min-width:0}
 .myrow .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;font-size:12.5px;color:var(--ink-3)}
 
-/* ---------- bộ lọc ---------- */
+/* Bộ lọc */
 .fbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;box-shadow:var(--sh)}
 .fbar .select,.fbar .input{width:auto;min-width:160px;min-height:40px;padding-top:7px;padding-bottom:7px}
 .fbar .fsearch{position:relative;flex:1 1 220px;max-width:340px;min-width:180px}
@@ -69,25 +66,25 @@
 .fbar .fsearch .input{padding-left:36px;width:100%}
 .fbar .fcount{margin-left:auto;font-size:13px;color:var(--ink-3);white-space:nowrap}
 
-/* ---------- thẻ task nâng cao ---------- */
+/* Thẻ task nâng cao */
 .kcard .kt{font-size:14.5px}
 .kcard .kcode{font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-size:12px;font-weight:600;color:var(--ink-3)}
 .kcard .sprinttag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--teal);background:var(--teal-bg);border:1px solid var(--teal-line);border-radius:5px;padding:1px 7px}
 .kcard .moveto{gap:5px}
 .kcard .moveto .btn{font-weight:600}
 
-/* ---------- trạng thái trống / lỗi ---------- */
+/* Trạng thái trống / lỗi */
 .statebox{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:44px 24px;color:var(--ink-3)}
 .statebox .ei{width:60px;height:60px;border-radius:50%;background:var(--surface-3);display:flex;align-items:center;justify-content:center;color:var(--ink-3)}
 .statebox h3{font-size:17px;font-weight:700;color:var(--ink)}
 .statebox p{margin:0;max-width:460px;font-size:14.5px;line-height:1.6}
 .statebox .btn{margin-top:4px}
 
-/* ---------- người phụ trách trong bảng ---------- */
+/* Người phụ trách trong bảng */
 .person{display:inline-flex;align-items:center;gap:7px;min-width:0}
 .person .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ---------- tiến độ sprint dạng dải ---------- */
+/* Tiến độ sprint dạng dải */
 .sprint-prog{display:flex;align-items:center;gap:10px;min-width:170px}
 .sprint-prog .prog{flex:1}
 .sprint-prog .pct{font-size:13px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -102,7 +99,7 @@
   .myrow>*:last-child,.slist-i>*:last-child{grid-column:1/-1}
 }
 
-/* ---------- Sprint 4: minh chứng nhiều tệp, kéo thả ---------- */
+/* Minh chứng nhiều tệp, kéo thả */
 .ev-drop{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border:1.5px dashed var(--line);border-radius:10px;color:var(--ink-3);font-size:13px;cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
 .ev-drop:hover,.ev-drop:focus-visible,.ev-drop.is-over{border-color:var(--primary);background:var(--primary-50);color:var(--primary);outline:none}
 .ev-queue{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}

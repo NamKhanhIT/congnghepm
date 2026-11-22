@@ -19,7 +19,7 @@ export function UserState({ row }) {
   return <span className="badge b-ok">Hoạt động</span>;
 }
 
-// Hộp hiển thị mật khẩu tạm — chỉ hiện một lần, có nút sao chép.
+// Hiện mật khẩu tạm
 export function SecretBox({ label = 'Mật khẩu tạm', value, onCopied }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(value); onCopied?.(); } catch { /* trình duyệt chặn clipboard */ }

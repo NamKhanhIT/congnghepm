@@ -2,30 +2,30 @@ using Microsoft.Extensions.Options;
 
 namespace QuanLyDuAn.Api.Services;
 
-// Cấu hình lưu trữ tệp minh chứng (mục "Storage" trong appsettings).
+// Cấu hình lưu trữ tệp
 public class StorageOptions
 {
-    // Thư mục gốc lưu tệp. Đường dẫn tương đối được tính từ thư mục ứng dụng.
+    // Thư mục gốc
     public string Root { get; set; } = "storage";
 
-    // Kích thước tối đa cho một tệp (byte).
+    // Dung lượng tối đa một tệp
     public int MaxFileBytes { get; set; } = 10 * 1024 * 1024;
 
-    // Số tệp và tổng dung lượng tối đa của một công việc.
+    // Giới hạn theo công việc
     public int MaxFilesPerTask { get; set; } = 20;
     public long MaxBytesPerTask { get; set; } = 50L * 1024 * 1024;
 
-    // Ảnh đại diện.
+    // Avatar
     public int AvatarMaxBytes { get; set; } = 2 * 1024 * 1024;
 }
 
-// Kết quả kiểm tra một tệp tải lên: loại MIME do máy chủ quyết định, không tin client.
+// Kết quả kiểm tra tệp
 public sealed record ValidatedFile(string FileName, string Extension, string ContentType, string Kind);
 
-// Lưu tệp minh chứng trên đĩa, ngoài thư mục ứng dụng để không bị ghi đè khi deploy.
+// Lưu tệp minh chứng
 public class FileStorageService
 {
-    // Danh sách đuôi được phép (whitelist) → MIME chuẩn. Cố ý KHÔNG có svg/html/js/exe…
+    // Đuôi tệp được phép
     private static readonly Dictionary<string, string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         [".png"] = "image/png",
@@ -62,13 +62,12 @@ public class FileStorageService
     public StorageOptions Options => _options;
     public int MaxFileBytes => _options.MaxFileBytes;
 
-    // Thư mục gốc lưu tệp — dùng cho màn Tình trạng hệ thống.
+    // Thư mục gốc
     public string RootPath => _root;
 
     public static IReadOnlyList<string> AllowedExtensions => AllowedTypes.Keys.OrderBy(x => x).ToList();
 
-    // Kiểm tra đuôi tệp nằm trong whitelist VÀ nội dung khớp chữ ký (magic bytes) của loại đó.
-    // onlyImages = true dùng cho ảnh đại diện.
+    // Kiểm tra đuôi và nội dung tệp
     public static ValidatedFile Validate(string? rawName, byte[] bytes, bool onlyImages = false)
     {
         var fileName = SanitizeFileName(rawName ?? "minh-chung");
@@ -104,19 +103,19 @@ public class FileStorageService
             ".pdf" => Ascii(b, 0, "%PDF-"),
             ".docx" or ".xlsx" or ".pptx" or ".zip" => StartsWith(b, 0x50, 0x4B, 0x03, 0x04) || StartsWith(b, 0x50, 0x4B, 0x05, 0x06),
             ".doc" or ".xls" or ".ppt" => StartsWith(b, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1),
-            // Văn bản thuần: không được chứa byte NUL (dấu hiệu tệp nhị phân đổi đuôi).
+            // Văn bản không được có byte NUL
             ".txt" or ".csv" => !b.AsSpan(0, Math.Min(b.Length, 8192)).Contains((byte)0),
             _ => false
         };
     }
 
-    // Lưu nội dung tệp và trả về đường dẫn tương đối để ghi vào cơ sở dữ liệu.
+    // Lưu tệp
     public async Task<string> SaveAsync(string relativeFolder, string fileName, Stream content, CancellationToken ct = default)
     {
         var folder = Path.Combine(_root, relativeFolder);
         Directory.CreateDirectory(folder);
 
-        // Tên lưu trữ luôn là GUID để tránh trùng và tránh đường dẫn do tên tệp tạo ra.
+        // Đặt tên tệp bằng GUID
         var stored = $"{Guid.NewGuid():N}{Path.GetExtension(fileName).ToLowerInvariant()}";
         var full = Path.Combine(folder, stored);
 
@@ -127,7 +126,7 @@ public class FileStorageService
         return Path.Combine(relativeFolder, stored);
     }
 
-    // Mở tệp để tải về. Trả về null nếu đường dẫn không tồn tại.
+    // Mở tệp
     public Stream? Open(string relativePath)
     {
         var full = ResolvePath(relativePath);
@@ -142,7 +141,7 @@ public class FileStorageService
         if (File.Exists(full)) File.Delete(full);
     }
 
-    // Xoá cả một thư mục (vd. khi xoá công việc / dự án). Không ném lỗi nếu thư mục không tồn tại.
+    // Xoá thư mục
     public void DeleteFolder(string relativeFolder)
     {
         try
@@ -159,7 +158,7 @@ public class FileStorageService
 
     public static string ProjectFolder(Guid projectId) => Path.Combine("projects", projectId.ToString("N"));
 
-    // Chặn đường dẫn trồi ra ngoài thư mục lưu trữ.
+    // Chặn đường dẫn ra ngoài thư mục gốc
     private string ResolvePath(string relativePath)
     {
         var full = Path.GetFullPath(Path.Combine(_root, relativePath));
@@ -171,11 +170,11 @@ public class FileStorageService
         return full;
     }
 
-    // MIME chuẩn theo đuôi tệp đã lưu (dùng khi trả tệp cũ được tải lên trước Sprint 4).
+    // MIME theo đuôi tệp
     public static string ContentTypeFor(string pathOrName)
         => AllowedTypes.GetValueOrDefault(Path.GetExtension(pathOrName), "application/octet-stream");
 
-    // Kiểm tra tên tệp an toàn để lưu và hiển thị.
+    // Làm sạch tên tệp
     public static string SanitizeFileName(string name)
     {
         var clean = Path.GetFileName(name.Replace('\\', '/')).Trim();
@@ -183,20 +182,19 @@ public class FileStorageService
         var invalid = Path.GetInvalidFileNameChars();
         clean = new string(clean.Select(ch => invalid.Contains(ch) || char.IsControl(ch) ? '_' : ch).ToArray());
         if (clean.Length <= 200) return clean;
-        // Cắt bớt nhưng giữ đuôi tệp.
+        // Giữ đuôi khi cắt tên
         var ext = Path.GetExtension(clean);
         return clean[..(200 - ext.Length)] + ext;
     }
 }
 
-// Thêm các header an toàn cho phản hồi tệp do người dùng tải lên.
+// Header an toàn cho tệp
 public static class FileResponseHeaders
 {
     public static void Apply(HttpResponse response, string? contentType = null)
     {
         response.Headers["X-Content-Type-Options"] = "nosniff";
-        // Trình xem PDF tích hợp của Chromium không chạy trong tài liệu bị sandbox / default-src 'none',
-        // nên PDF (đã kiểm tra chữ ký %PDF-) không gắn CSP này; mọi loại khác vẫn bị sandbox.
+        // PDF không dùng CSP sandbox
         if (!string.Equals(contentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
             response.Headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
         response.Headers["Cache-Control"] = "private, max-age=300";

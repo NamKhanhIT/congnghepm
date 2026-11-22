@@ -109,6 +109,7 @@ Kiểm thử theo Sprint: `e2e-sprint2-test.ps1`, `e2e-sprint3-test.ps1`, `e2e-s
 ## Tài liệu
 
 - [`docs/HUONG_DAN_CODE_SP1-4.md`](docs/HUONG_DAN_CODE_SP1-4.md) — giải thích kiến trúc và code Sprint 1–4.
+- [`docs/HUONG_DAN_FRONTEND.md`](docs/HUONG_DAN_FRONTEND.md) — giải thích code frontend (trang, component, tiện ích, CSS).
 - [`docs/sprint4/SPEC_SPRINT4.md`](docs/sprint4/SPEC_SPRINT4.md) — đặc tả Sprint 4 (nhắc việc, minh chứng, hồ sơ).
 
 ## Kiểm tra trước khi tạo PR

@@ -1,3 +1,3 @@
-/* Nền và khung cơ bản — dùng lại màu, typography và khoảng cách của bộ thiết kế đã duyệt. */
+/* Nền và khung cơ bản */
 html, body { margin: 0; min-height: 100%; background: #F2F5F9; }
 .startup { min-height: 100dvh; display: grid; place-items: center; color: #1B4380; font: 500 15px var(--font-literata), 'Literata', Georgia, serif; }
