@@ -22,8 +22,6 @@ public class ProfileController : ControllerBase
         _storage = storage;
     }
 
-    private const long AvatarMaxBytes = 2 * 1024 * 1024;
-
     [HttpPost("avatar")]
     // Tải ảnh đại diện của tài khoản lên. Trả về đường dẫn để frontend đưa vào hồ sơ.
     public async Task<ActionResult<AvatarUploadResultDto>> UploadAvatar(
@@ -48,32 +46,53 @@ public class ProfileController : ControllerBase
         }
 
         if (bytes.Length == 0) throw ApiException.BadRequest("FILE_REQUIRED", "Ảnh rỗng, không thể tải lên.");
-        if (bytes.Length > AvatarMaxBytes)
-            throw ApiException.BadRequest("FILE_TOO_LARGE", "Ảnh đại diện phải nhỏ hơn 2 MB.");
+        var maxBytes = _storage.Options.AvatarMaxBytes;
+        if (bytes.Length > maxBytes)
+            throw ApiException.BadRequest("FILE_TOO_LARGE", $"Ảnh đại diện phải nhỏ hơn {maxBytes / (1024 * 1024)} MB.");
 
-        var contentType = (request.ContentType ?? "image/png").Trim();
-        if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-            throw ApiException.BadRequest("INVALID_TYPE", "Ảnh đại diện phải là tệp ảnh.");
-
-        var fileName = FileStorageService.SanitizeFileName(request.FileName ?? "avatar");
+        // Chỉ nhận PNG/JPG/GIF/WEBP và nội dung phải đúng là ảnh (chặn SVG chứa script).
+        var file = FileStorageService.Validate(request.FileName ?? "avatar.png", bytes, onlyImages: true);
         var relativePath = await _storage.SaveAsync(
             Path.Combine("avatars", userId.ToString("N")),
-            fileName,
+            file.FileName,
             new MemoryStream(bytes),
             ct);
 
-        // Xoá ảnh cũ để không tích tụ tệp rác.
-        if (!string.IsNullOrEmpty(user.AvatarStoragePath))
-        {
-            try { _storage.Delete(user.AvatarStoragePath); } catch { /* tệp cũ đã mất, không chặn việc lưu ảnh mới */ }
-        }
-
+        var oldPath = user.AvatarStoragePath;
         user.AvatarStoragePath = relativePath;
+        // Tham số v đổi mỗi lần tải để trình duyệt không dùng ảnh cũ trong cache.
         user.AvatarUrl = $"/api/profile/avatar/{userId}?v={Guid.NewGuid():N}";
         user.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
 
+        // Xoá ảnh cũ sau khi đã lưu ảnh mới để không tích tụ tệp rác.
+        if (!string.IsNullOrEmpty(oldPath))
+        {
+            try { _storage.Delete(oldPath); } catch { /* tệp cũ đã mất, không chặn việc lưu ảnh mới */ }
+        }
+
         return Ok(new AvatarUploadResultDto(user.AvatarUrl, bytes.Length));
+    }
+
+    [HttpDelete("avatar")]
+    // Gỡ ảnh đại diện, quay về chữ viết tắt của tên.
+    public async Task<ActionResult<ProfileDto>> DeleteAvatar(CancellationToken ct)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null) throw ApiException.NotFound("Không tìm thấy tài khoản.");
+
+        var oldPath = user.AvatarStoragePath;
+        user.AvatarStoragePath = null;
+        user.AvatarUrl = null;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+
+        if (!string.IsNullOrEmpty(oldPath))
+        {
+            try { _storage.Delete(oldPath); } catch { /* bỏ qua */ }
+        }
+        return Ok(ToProfileDto(user));
     }
 
     [HttpGet("avatar/{userId:guid}")]
@@ -87,17 +106,16 @@ public class ProfileController : ControllerBase
         var stream = _storage.Open(user.AvatarStoragePath);
         if (stream is null) throw ApiException.NotFound("Không tìm thấy ảnh đại diện trên máy chủ.");
 
-        var contentType = Path.GetExtension(user.AvatarStoragePath).ToLowerInvariant() switch
+        // Ảnh cũ (trước Sprint 4) có thể là SVG: không trả inline nữa, chỉ trả các định dạng ảnh raster.
+        var ext = Path.GetExtension(user.AvatarStoragePath).ToLowerInvariant();
+        if (!FileStorageService.ImageExtensions.Contains(ext))
         {
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".gif" => "image/gif",
-            ".webp" => "image/webp",
-            ".svg" => "image/svg+xml",
-            _ => "application/octet-stream"
-        };
+            stream.Dispose();
+            throw ApiException.NotFound("Không tìm thấy ảnh đại diện.");
+        }
 
-        return File(stream, contentType);
+        FileResponseHeaders.Apply(Response);
+        return File(stream, FileStorageService.ContentTypeFor(ext));
     }
 
     [HttpGet]
@@ -139,13 +157,24 @@ public class ProfileController : ControllerBase
             user.Phone = phone.Length == 0 ? null : phone;
         }
 
+        // Ảnh đại diện chỉ đổi qua POST/DELETE /api/profile/avatar. PATCH chỉ chấp nhận
+        // giữ nguyên đường dẫn ảnh của chính mình hoặc chuỗi rỗng (= gỡ ảnh).
         if (request.AvatarUrl is not null)
         {
             var url = request.AvatarUrl.Trim();
-            if (url.Length > 0 && !url.StartsWith("/api/", StringComparison.Ordinal) && !url.StartsWith("data:image/", StringComparison.Ordinal))
+            if (url.Length == 0)
+            {
+                if (!string.IsNullOrEmpty(user.AvatarStoragePath))
+                {
+                    try { _storage.Delete(user.AvatarStoragePath); } catch { /* bỏ qua */ }
+                }
+                user.AvatarStoragePath = null;
+                user.AvatarUrl = null;
+            }
+            else if (url != user.AvatarUrl && !url.StartsWith($"/api/profile/avatar/{userId}", StringComparison.Ordinal))
+            {
                 throw ApiException.BadRequest("INVALID_AVATAR", "Ảnh đại diện phải là tệp đã tải lên trong hệ thống.");
-            if (url.Length > 2048) throw ApiException.BadRequest("INVALID_AVATAR", "Đường dẫn ảnh đại diện quá dài.");
-            user.AvatarUrl = url.Length == 0 ? null : url;
+            }
         }
 
         user.UpdatedAt = DateTimeOffset.UtcNow;
@@ -182,6 +211,15 @@ public class ProfileController : ControllerBase
         if (request.ReminderStartBeforeMinutes is < 0 or > 20160)
             throw ApiException.BadRequest("INVALID_REMINDER_START", "Thời điểm bắt đầu nhắc không hợp lệ.");
         settings.ReminderStartBeforeMinutes = request.ReminderStartBeforeMinutes;
+
+        if (request.NotifyDueSoon is not null) settings.NotifyDueSoon = request.NotifyDueSoon.Value;
+        if (request.NotifyOverdue is not null) settings.NotifyOverdue = request.NotifyOverdue.Value;
+        if (request.DueSoonMinutes is not null)
+        {
+            if (request.DueSoonMinutes is < 60 or > 10080)
+                throw ApiException.BadRequest("INVALID_DUE_SOON", "Nhắc gần hạn phải từ 1 giờ đến 7 ngày trước hạn.");
+            settings.DueSoonMinutes = request.DueSoonMinutes.Value;
+        }
 
         settings.QuietHoursStart = ParseTime(request.QuietHoursStart, "quietHoursStart");
         settings.QuietHoursEnd = ParseTime(request.QuietHoursEnd, "quietHoursEnd");
@@ -284,7 +322,12 @@ public class ProfileController : ControllerBase
     private static UserSettingsDto ToDto(UserSettings settings) => new(
         settings.NotifyInApp, settings.NotifyEmail, settings.NotifyReminder,
         settings.DefaultReminderMinutes, settings.ReminderStartBeforeMinutes,
-        settings.QuietHoursStart?.ToString("HH:mm"), settings.QuietHoursEnd?.ToString("HH:mm"));
+        settings.QuietHoursStart?.ToString("HH:mm"), settings.QuietHoursEnd?.ToString("HH:mm"),
+        settings.NotifyDueSoon, settings.DueSoonMinutes, settings.NotifyOverdue);
+
+    private static ProfileDto ToProfileDto(User user) => new(
+        user.Id, user.Email, user.FullName, user.Phone, user.AvatarUrl,
+        user.EmailVerifiedAt is not null, user.EmailVerifiedAt, user.CreatedAt);
 }
 
 public record ConfirmEmailRequest(string Code);

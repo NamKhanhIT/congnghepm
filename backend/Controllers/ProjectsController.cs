@@ -307,7 +307,8 @@ public class ProjectsController : ControllerBase
 
     [HttpDelete("{id:guid}")]
     // Xoá dự án cùng toàn bộ công việc, sprint và lịch sử của dự án.
-    public async Task<ActionResult> Delete(Guid id, [FromBody] DeleteProjectRequest request, CancellationToken ct)
+    public async Task<ActionResult> Delete(
+        Guid id, [FromBody] DeleteProjectRequest request, [FromServices] FileStorageService storage, CancellationToken ct)
     {
         var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();
         await _access.RequirePermissionAsync(id, currentUserId, "project.delete", ct);
@@ -317,8 +318,11 @@ public class ProjectsController : ControllerBase
         if (!string.Equals(confirm, project.Code, StringComparison.OrdinalIgnoreCase))
             throw ApiException.BadRequest("INVALID_CONFIRM", "Mã xác nhận không đúng. Nhập chính xác mã dự án để xoá.");
 
-        // Dữ liệu phụ thuộc phải xoá trước theo thứ tự khoá ngoại.
+        // Dữ liệu phụ thuộc phải xoá trước theo thứ tự khoá ngoại. Gói trong transaction để
+        // không bao giờ còn dự án "xoá dở" nếu một bước lỗi.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         await _db.TaskAttachments.Where(a => a.ProjectId == id).ExecuteDeleteAsync(ct);
+        await _db.ReminderDeliveries.Where(d => _db.Tasks.Any(t => t.Id == d.TaskId && t.ProjectId == id)).ExecuteDeleteAsync(ct);
         await _db.TaskStatusHistories.Where(h => h.Task!.ProjectId == id).ExecuteDeleteAsync(ct);
         await _db.TaskCommits.Where(c => c.ProjectId == id).ExecuteDeleteAsync(ct);
         await _db.TaskReminders.Where(r => r.Task!.ProjectId == id).ExecuteDeleteAsync(ct);
@@ -333,7 +337,10 @@ public class ProjectsController : ControllerBase
         await _db.Sprints.Where(s => s.ProjectId == id).ExecuteDeleteAsync(ct);
         await _db.ProjectMembers.Where(m => m.ProjectId == id).ExecuteDeleteAsync(ct);
         await _db.Projects.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
 
+        // Dọn tệp minh chứng trên đĩa sau khi dữ liệu đã xoá xong.
+        storage.DeleteFolder(FileStorageService.ProjectFolder(id));
         return NoContent();
     }
 

@@ -51,16 +51,16 @@ public class AccessService
         if (definition is null) return false;
 
         var defaultGranted = role == "manager" ? definition.DefaultForManager : definition.DefaultForMember;
-        if (!defaultGranted) return false;
 
-        // Ghi đè tường minh trong ma trận phân quyền được ưu tiên.
+        // Ghi đè tường minh trong ma trận phân quyền được ưu tiên — cả cấp thêm lẫn thu hồi,
+        // để quyền thực thi khớp với những gì ma trận hiển thị (GetMatrixAsync).
         var grantedOverride = await _db.ProjectPermissions
             .AsNoTracking()
             .Where(p => p.ProjectId == projectId && p.UserId == userId && p.Permission == permission)
             .Select(p => (bool?)p.Granted)
             .FirstOrDefaultAsync(ct);
 
-        return grantedOverride ?? true;
+        return grantedOverride ?? defaultGranted;
     }
 
     // Ma trận quyền đầy đủ của một thành viên: quyền mặc định theo vai trò kèm ghi đè của chính thành viên đó.

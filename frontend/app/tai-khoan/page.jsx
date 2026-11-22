@@ -8,14 +8,25 @@ import Shell from '../../components/Shell.jsx';
 import { useSession } from '../../components/SessionProvider.jsx';
 import { useToast } from '../../components/ToastProvider.jsx';
 import { avatarClass, formatDateTime, initials } from '../../lib/constants.mjs';
+import SecurityPanel from '../../components/SecurityPanel.jsx';
+import { checkFile, DEFAULT_POLICY, fileToBase64, humanSize, loadFilePolicy } from '../../lib/files.mjs';
+
+const DUE_SOON_OPTIONS = [
+  { value: 60, label: '1 giờ trước hạn' },
+  { value: 180, label: '3 giờ trước hạn' },
+  { value: 720, label: '12 giờ trước hạn' },
+  { value: 1440, label: '1 ngày trước hạn' },
+  { value: 2880, label: '2 ngày trước hạn' },
+  { value: 4320, label: '3 ngày trước hạn' },
+  { value: 10080, label: '7 ngày trước hạn' },
+];
 
 const TABS = [
   { key: 'ho-so', label: 'Hồ sơ', icon: 'user' },
   { key: 'thong-bao', label: 'Thông báo & nhắc việc', icon: 'bell' },
   { key: 'loi-moi', label: 'Lời mời', icon: 'mail' },
+  { key: 'bao-mat', label: 'Bảo mật', icon: 'lock-key' },
 ];
-
-const AVATAR_MAX = 2 * 1024 * 1024;
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -23,6 +34,12 @@ export default function ProfilePage() {
   const { push } = useToast();
 
   const [tab, setTab] = useState('ho-so');
+
+  // Mở đúng tab theo ?tab= (sidebar "Lời mời", chuông "Cấu hình", menu "Bảo mật").
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab');
+    if (wanted && TABS.some((item) => item.key === wanted)) setTab(wanted);
+  }, []);
   const [profile, setProfile] = useState(null);
   const [settings, setSettings] = useState(null);
   const [invitations, setInvitations] = useState([]);
@@ -32,6 +49,8 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [policy, setPolicy] = useState(DEFAULT_POLICY);
 
   const [savingSettings, setSavingSettings] = useState(false);
   const [verification, setVerification] = useState({ code: '', sent: false, message: '' });
@@ -71,10 +90,8 @@ export default function ProfilePage() {
     return () => { active = false; };
   }, [user, sessionLoading, router, push]);
 
-  // Đọc tab từ query string để thông báo lời mời có thể mở đúng tab.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('tab');
-    if (wanted && TABS.some((item) => item.key === wanted)) setTab(wanted);
+    loadFilePolicy().then(setPolicy);
   }, []);
 
   const loadInvitations = async () => {
@@ -95,10 +112,10 @@ export default function ProfilePage() {
     event.preventDefault();
     setSavingProfile(true);
     try {
+      // Ảnh đại diện được lưu ngay khi tải lên / gỡ, nên PATCH chỉ gửi họ tên và số điện thoại.
       const updated = await api.patch('/profile', {
         fullName: name.trim(),
         phone: phone.trim(),
-        avatarUrl: avatarUrl.trim(),
       });
       setProfile(updated);
       setAvatarUrl(updated.avatarUrl ?? '');
@@ -113,29 +130,42 @@ export default function ProfilePage() {
 
   const uploadAvatar = async (file) => {
     if (!file) return;
-    if (file.size > AVATAR_MAX) {
-      push('Ảnh đại diện phải nhỏ hơn 2 MB.', 'warn');
+    const problem = checkFile(file, { maxBytes: policy.avatarMaxBytes, extensions: policy.avatarExtensions });
+    if (problem) {
+      push(problem, 'warn');
+      if (fileRef.current) fileRef.current.value = '';
       return;
     }
+    setAvatarBusy(true);
     try {
-      const buffer = await file.arrayBuffer();
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-      }
-      const contentBase64 = btoa(binary);
-
-      const attachment = await api.post('/profile/avatar', {
+      const result = await api.post('/profile/avatar', {
         fileName: file.name,
         contentType: file.type || 'image/png',
-        contentBase64,
+        contentBase64: await fileToBase64(file),
       });
-      setAvatarUrl(attachment.url);
-      push('Đã tải ảnh đại diện lên, nhớ bấm Lưu để áp dụng.', 'ok');
+      setAvatarUrl(result.url);
+      await refresh();
+      push('Đã cập nhật ảnh đại diện', 'ok');
     } catch (error) {
       push(error.message, 'err');
+    } finally {
+      setAvatarBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarBusy(true);
+    try {
+      const updated = await api.delete('/profile/avatar');
+      setProfile(updated);
+      setAvatarUrl('');
+      await refresh();
+      push('Đã gỡ ảnh đại diện', 'ok');
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setAvatarBusy(false);
     }
   };
 
@@ -151,6 +181,9 @@ export default function ProfilePage() {
         reminderStartBeforeMinutes: Number(settings.reminderStartBeforeMinutes),
         quietHoursStart: settings.quietHoursStart || null,
         quietHoursEnd: settings.quietHoursEnd || null,
+        notifyDueSoon: settings.notifyDueSoon,
+        dueSoonMinutes: Number(settings.dueSoonMinutes),
+        notifyOverdue: settings.notifyOverdue,
       });
       setSettings(updated);
       push('Đã lưu cấu hình thông báo', 'ok');
@@ -250,21 +283,23 @@ export default function ProfilePage() {
                 )}
                 <div className="col g8">
                   <div className="row g8">
-                    <button type="button" className="btn btn-sm" onClick={() => fileRef.current?.click()}>
-                      <Icon name="upload" size="sm" /> Chọn ảnh
+                    <button type="button" className="btn btn-sm" disabled={avatarBusy} onClick={() => fileRef.current?.click()}>
+                      <Icon name="upload" size="sm" /> {avatarBusy ? 'Đang xử lý…' : avatarUrl ? 'Đổi ảnh' : 'Chọn ảnh'}
                     </button>
                     {avatarUrl ? (
-                      <button type="button" className="btn btn-sm btn-g" onClick={() => setAvatarUrl('')}>
-                        <Icon name="trash" size="sm" /> Bỏ ảnh
+                      <button type="button" className="btn btn-sm btn-g" disabled={avatarBusy} onClick={removeAvatar}>
+                        <Icon name="trash" size="sm" /> Gỡ ảnh
                       </button>
                     ) : null}
                   </div>
-                  <p className="hint">Ảnh PNG hoặc JPG, tối đa 2 MB.</p>
+                  <p className="hint">
+                    Ảnh PNG, JPG, GIF hoặc WEBP, tối đa {humanSize(policy.avatarMaxBytes)}. Ảnh được áp dụng ngay sau khi tải lên.
+                  </p>
                   <input
                     ref={fileRef}
                     type="file"
                     className="sr"
-                    accept="image/*"
+                    accept={policy.avatarExtensions.join(',')}
                     onChange={(event) => uploadAvatar(event.target.files?.[0])}
                   />
                 </div>
@@ -359,11 +394,12 @@ export default function ProfilePage() {
                 <input
                   type="checkbox"
                   checked={settings.notifyEmail}
+                  disabled
                   onChange={(event) => setSettings({ ...settings, notifyEmail: event.target.checked })}
                 />
                 <span>
-                  <span className="strong" style={{ display: 'block' }}>Thông báo qua email</span>
-                  <span className="small muted">Gửi thêm bản sao thông báo tới hộp thư của bạn.</span>
+                  <span className="strong" style={{ display: 'block' }}>Thông báo qua email <span className="badge">Chưa hỗ trợ</span></span>
+                  <span className="small muted">Hệ thống chưa cấu hình dịch vụ gửi email; thông báo hiện chỉ có trong ứng dụng.</span>
                 </span>
               </label>
 
@@ -374,15 +410,55 @@ export default function ProfilePage() {
                   onChange={(event) => setSettings({ ...settings, notifyReminder: event.target.checked })}
                 />
                 <span>
-                  <span className="strong" style={{ display: 'block' }}>Nhắc việc liên tục</span>
-                  <span className="small muted">Nhắc lại công việc đến hạn theo chu kỳ bạn chọn.</span>
+                  <span className="strong" style={{ display: 'block' }}>Nhận nhắc việc</span>
+                  <span className="small muted">Công tắc chung cho mọi loại nhắc việc bên dưới.</span>
+                </span>
+              </label>
+
+              <label className="toggle-row">
+                <input
+                  type="checkbox"
+                  checked={settings.notifyDueSoon}
+                  disabled={!settings.notifyReminder}
+                  onChange={(event) => setSettings({ ...settings, notifyDueSoon: event.target.checked })}
+                />
+                <span>
+                  <span className="strong" style={{ display: 'block' }}>Nhắc khi công việc sắp đến hạn</span>
+                  <span className="small muted">Tự động nhắc 1 lần cho công việc bạn phụ trách.</span>
+                </span>
+              </label>
+
+              {settings.notifyReminder && settings.notifyDueSoon ? (
+                <div className="field">
+                  <label className="lbl" htmlFor="st-due-soon">Nhắc gần hạn</label>
+                  <select
+                    id="st-due-soon"
+                    className="select"
+                    value={settings.dueSoonMinutes}
+                    onChange={(event) => setSettings({ ...settings, dueSoonMinutes: Number(event.target.value) })}
+                  >
+                    {DUE_SOON_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                </div>
+              ) : null}
+
+              <label className="toggle-row">
+                <input
+                  type="checkbox"
+                  checked={settings.notifyOverdue}
+                  disabled={!settings.notifyReminder}
+                  onChange={(event) => setSettings({ ...settings, notifyOverdue: event.target.checked })}
+                />
+                <span>
+                  <span className="strong" style={{ display: 'block' }}>Nhắc khi công việc quá hạn</span>
+                  <span className="small muted">Mỗi ngày 1 lần, tối đa 3 ngày, cho công việc bạn phụ trách hoặc đã tạo.</span>
                 </span>
               </label>
             </div>
           </section>
 
           <section className="card">
-            <div className="card-h"><div className="card-t"><Icon name="clock" /> Nhắc việc</div></div>
+            <div className="card-h"><div className="card-t"><Icon name="clock" /> Nhắc việc theo chu kỳ</div></div>
             <div className="card-b col g16">
               <div className="field">
                 <label className="lbl" htmlFor="st-interval">Chu kỳ nhắc mặc định (phút)</label>
@@ -435,7 +511,10 @@ export default function ProfilePage() {
                   />
                 </div>
               </div>
-              <p className="hint">Trong khung giờ im lặng sẽ không có thông báo nhắc việc. Để trống cả hai ô để tắt.</p>
+              <p className="hint">
+                Trong khung giờ im lặng, nhắc việc được hoãn và gửi ngay sau khi hết giờ im lặng (không bị mất).
+                Để trống cả hai ô để tắt.
+              </p>
 
               <div className="row g8">
                 <button type="submit" className="btn btn-p" disabled={savingSettings}>
@@ -446,6 +525,8 @@ export default function ProfilePage() {
           </section>
         </form>
       ) : null}
+
+      {tab === 'bao-mat' ? <SecurityPanel /> : null}
 
       {tab === 'loi-moi' ? (
         <section className="card">

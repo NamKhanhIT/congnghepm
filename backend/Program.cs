@@ -16,6 +16,8 @@ builder.Services.AddScoped<GitHubClient>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<FileStorageService>();
+builder.Services.AddScoped<SystemSettingsService>();
+builder.Services.AddScoped<AuditService>();
 builder.Services.AddHttpContextAccessor();
 
 // Nhắc việc liên tục được quét bởi tiến trình nền mỗi phút.
@@ -35,7 +37,8 @@ app.Use(async (context, next) =>
         || path.Equals("/api/health/ready", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/api/webhooks/", StringComparison.OrdinalIgnoreCase)
         || path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase)
-        || path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase);
+        || path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/api/auth/config", StringComparison.OrdinalIgnoreCase);
 
     try
     {
@@ -43,6 +46,29 @@ app.Use(async (context, next) =>
         {
             await ApiResults.ErrorAsync(context, 401, "UNAUTHENTICATED", "Bạn cần đăng nhập để tiếp tục.");
             return;
+        }
+
+        // Tài khoản được cấp mật khẩu tạm phải đổi mật khẩu trước khi dùng các chức năng khác.
+        if (!isPublic && context.User.MustChangePassword()
+            && !path.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase))
+        {
+            await ApiResults.ErrorAsync(context, 403, "PASSWORD_CHANGE_REQUIRED", "Bạn cần đặt mật khẩu mới trước khi tiếp tục.");
+            return;
+        }
+
+        // Khu quản trị: phải là admin hệ thống VÀ đã nhập lại mật khẩu (chế độ quản trị còn hạn).
+        if (path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!context.User.IsSystemAdmin())
+            {
+                await ApiResults.ErrorAsync(context, 404, "NOT_FOUND", "Không tìm thấy tài nguyên.");
+                return;
+            }
+            if (!context.User.IsAdminElevated())
+            {
+                await ApiResults.ErrorAsync(context, 403, "ADMIN_ELEVATION_REQUIRED", "Nhập lại mật khẩu để vào chế độ quản trị.");
+                return;
+            }
         }
 
         if (IsWriteMethod(context.Request.Method))

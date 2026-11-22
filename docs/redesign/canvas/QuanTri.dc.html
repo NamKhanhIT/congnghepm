@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản trị — Tổng quan hệ thống</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2457C5}a:hover{color:#173A80}
+</style>
+</helmet>
+<div style="min-height: 1080px; display: flex; flex-direction: column; background: #F4F6F8; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px; line-height: 1.55">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 16px; min-height: 36px; background: #E8EFFC; color: #173A80; font-size: 12.5px; border-bottom: 1px solid #BDD0F2">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #FFFFFF; color: #2457C5; box-shadow: inset 0 0 0 1px #BDD0F2"><dc-import name="Icon" glyph="shield" size="14" hint-size="14px,14px"></dc-import> Chế độ quản trị hệ thống</span>
+<span style="color: #3D5B9A">Tự thoát sau 29 phút nếu không gia hạn</span>
+<a href="TongQuan.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid #BDD0F2; border-radius: 6px; background: #FFFFFF; color: #173A80; text-decoration: none"><dc-import name="Icon" glyph="arrowl" size="14" hint-size="14px,14px"></dc-import> Về ứng dụng</a>
+</div>
+<div style="flex: 1; display: flex; flex-wrap: wrap">
+<div style="flex: 0 0 244px; display: flex"><dc-import name="AdminSidebar" active="overview" hint-size="244px,900px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 20px 28px 48px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-family: 'Literata', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.2">Tổng quan hệ thống</h1>
+<p style="margin: 6px 0 0; color: #5C6878">Tài khoản, dữ liệu và tình trạng vận hành — chỉ số liệu, không chứa nội dung công việc của dự án.</p>
+</div>
+<a href="QuanTriTaiKhoan.dc.html" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid #C93C12; border-radius: 6px; background: #C93C12; color: #FFFFFF; font-weight: 600; text-decoration: none"><dc-import name="Icon" glyph="userplus" size="16" hint-size="16px,16px"></dc-import> Cấp tài khoản</a>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-left: 1px solid #EBEEF2">
+<span style="font-size: 12.5px; color: #5C6878">{{k.label}}</span>
+<span style="font-family: 'Literata', Georgia, serif; font-size: 32px; font-weight: 600; line-height: 1.15">{{k.value}}</span>
+<span style="font-size: 12.5px; color: #5C6878">{{k.sub}}</span>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #EBEEF2"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="warn" size="18" hint-size="18px,18px"></dc-import></span>Cần chú ý</span><span style="font-size: 13px; color: #5C6878">4 mục</span></div>
+<sc-for list="{{attention}}" as="a" hint-placeholder-count="4">
+<a href="QuanTriTaiKhoan.dc.html" style="display: grid; grid-template-columns: 18px minmax(0, 1fr) 14px; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid #EBEEF2; text-decoration: none; color: #18202B">
+<span style="display: inline-flex; color: {{a.ink}}"><dc-import name="Icon" glyph="{{a.glyph}}" size="16" hint-size="16px,16px"></dc-import></span>
+<span>{{a.text}}</span>
+<span style="display: inline-flex; color: #5C6878"><dc-import name="Icon" glyph="right" size="14" hint-size="14px,14px"></dc-import></span>
+</a>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{charts}}" as="c" hint-placeholder-count="2">
+<section style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="padding: 12px 16px; border-bottom: 1px solid #EBEEF2; font-weight: 600">{{c.title}}</div>
+<div style="padding: 16px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; align-items: end; height: 140px">
+<sc-for list="{{c.bars}}" as="b" hint-placeholder-count="8">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; height: 100%">
+<b style="font-size: 12px">{{b.v}}</b>
+<span style="width: 55%; height: {{b.h}}; background: {{b.c}}; border-radius: 3px 3px 0 0"></span>
+<span style="font-size: 11px; color: #5C6878">{{b.l}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #EBEEF2"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="heart" size="18" hint-size="18px,18px"></dc-import></span>Tình trạng</span><a href="#" style="font-size: 13px">Chi tiết</a></div>
+<sc-for list="{{health}}" as="h" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 16px; border-top: 1px solid #EBEEF2">
+<span>{{h.name}}</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: {{h.bg}}; color: {{h.ink}}">{{h.state}}</span>
+</div>
+</sc-for>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #EBEEF2"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="scroll" size="18" hint-size="18px,18px"></dc-import></span>Hoạt động quản trị gần đây</span><a href="#" style="font-size: 13px">Nhật ký</a></div>
+<ol style="list-style: none; margin: 0; padding: 4px 16px 10px">
+<sc-for list="{{recent}}" as="r" hint-placeholder-count="4">
+<li style="display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #EBEEF2; font-size: 13px">
+<span style="width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: none; background: {{r.dot}}"></span>
+<span><span style="display: block"><b>{{r.action}}</b> — {{r.target}}</span><span style="display: block; font-size: 12.5px; color: #5C6878">{{r.meta}}</span></span>
+</li>
+</sc-for>
+</ol>
+</section>
+</div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+renderVals() {
+var labels = ['04/10', '11/10', '18/10', '25/10', '01/11', '08/11', '15/11', '22/11'];
+function bars(values, max) {
+return values.map(function (v, i) { return { v: v, l: labels[i], h: Math.max(2, v / max * 90) + 'px', c: i === values.length - 1 ? '#2457C5' : '#7E9BDB' }; });
+}
+var OK = { bg: '#E3F3EA', ink: '#1F7A4D', state: 'Bình thường' };
+var WARN = { bg: '#FBF0D9', ink: '#8A5300', state: 'Suy giảm' };
+var NONE = { bg: '#EEF1F5', ink: '#5C6878', state: 'Chưa cấu hình' };
+return {
+kpis: [
+{ label: 'Tài khoản', value: '42', sub: '39 hoạt động, 3 đã khoá, 4 mới tuần này' },
+{ label: 'Đăng nhập 7 ngày', value: '218', sub: '27 phiên đang mở, 6 lần thất bại' },
+{ label: 'Không gian / dự án', value: '5 / 11', sub: '4 sprint đang chạy' },
+{ label: 'Tệp minh chứng', value: '46 MB', sub: '137 tệp đã tải lên' }
+],
+attention: [
+{ glyph: 'info', ink: '#2457C5', text: '4 tài khoản chưa xác thực email' },
+{ glyph: 'warn', ink: '#8A5300', text: '1 tài khoản đang bị khoá tạm do đăng nhập sai' },
+{ glyph: 'warn', ink: '#8A5300', text: 'Chỉ còn 1 quản trị viên đang hoạt động — nên cấp thêm một người dự phòng' },
+{ glyph: 'info', ink: '#2457C5', text: '2 lời mời đã hết hạn chưa được xử lý' }
+],
+charts: [
+{ title: 'Tài khoản mới mỗi tuần', bars: bars([1, 0, 3, 8, 2, 1, 0, 4], 8) },
+{ title: 'Lượt đăng nhập mỗi tuần', bars: bars([12, 18, 15, 30, 41, 36, 44, 22], 44) }
+],
+health: [
+Object.assign({ name: 'Cơ sở dữ liệu' }, OK),
+Object.assign({ name: 'Bộ nhắc việc chạy nền' }, OK),
+Object.assign({ name: 'Webhook GitHub' }, WARN),
+Object.assign({ name: 'Gửi email (SMTP)' }, NONE)
+],
+recent: [
+{ dot: '#1F7A4D', action: 'Vào chế độ quản trị', target: 'admin@cnpm.vn', meta: 'Quản trị hệ thống, vừa xong' },
+{ dot: '#1F7A4D', action: 'Cấp tài khoản', target: 'huong@cnpm.vn', meta: 'Quản trị hệ thống, 10 giờ trước' },
+{ dot: '#A8322A', action: 'Khoá tạm do sai mật khẩu', target: 'huuquyen@cnpm.vn', meta: 'Hệ thống, hôm qua' },
+{ dot: '#1F7A4D', action: 'Đăng thông báo hệ thống', target: 'Bảo trì tối thứ Bảy', meta: 'Quản trị hệ thống, hôm qua' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

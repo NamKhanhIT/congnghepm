@@ -149,6 +149,11 @@ $r = Api "POST" "/api/tasks/$tid/status" @{ status="doing"; version=$ver }
 Check "todo -> doing" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
 $ver = (Json $r).version
 
+# Tu Sprint 3: chuyen sang review can it nhat 1 minh chung (anh PNG 1x1).
+$png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+$r = Api "POST" "/api/tasks/$tid/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png }
+Check "upload evidence before review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
+
 # 12b. stale version -> 409
 $r = Api "POST" "/api/tasks/$tid/status" @{ status="review"; version=($ver-1) }
 Check "stale version -> 409 VERSION_CONFLICT" ($r.StatusCode -eq 409) "status=$($r.StatusCode) $($r.Content)"
@@ -270,8 +275,8 @@ Check "owner adds project member 200" ($r.StatusCode -eq 200) "status=$($r.Statu
 $r = MemberApi "PATCH" "/api/projects/$projId" @{ name="doi ten"; description="" }
 Check "member updates project -> 403" ($r.StatusCode -eq 403) "status=$($r.StatusCode)"
 
-# 25. member duoc tao task
-$r = MemberApi "POST" "/api/projects/$projId/tasks" @{ title="Task cua member"; description=""; priority="low" }
+# 25. member duoc tao task (tu Sprint 3 khong tu dat priority: can quyen task.priority)
+$r = MemberApi "POST" "/api/projects/$projId/tasks" @{ title="Task cua member"; description="" }
 Check "member creates task 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
 $memberTask = Json $r
 
@@ -288,6 +293,8 @@ $mt = Json (Api "GET" "/api/tasks/$($memberTask.id)")
 $r = MemberApi "POST" "/api/tasks/$($memberTask.id)/status" @{ status="doing"; version=$mt.version }
 Check "member moves task to doing 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($r.Content)"
 $mt = Json $r
+$r = MemberApi "POST" "/api/tasks/$($memberTask.id)/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png }
+Check "member uploads evidence 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 $r = MemberApi "POST" "/api/tasks/$($memberTask.id)/status" @{ status="review"; version=$mt.version }
 Check "member moves task to review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode)"
 $mt = Json $r

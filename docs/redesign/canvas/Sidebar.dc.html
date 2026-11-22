@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sidebar người dùng</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Điều hướng chính" style="width: 248px; min-height: 900px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: #F9FAFB; border-right: 1px solid #DEE3EA; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px">
+<div style="padding: 10px 10px 8px; border-bottom: 1px solid #EBEEF2">
+<button type="button" aria-haspopup="menu" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; min-height: 44px; font-family: inherit; color: inherit">
+<span style="flex: none; width: 30px; height: 30px; border-radius: 7px; background: #FDF1EC; color: #C93C12; box-shadow: inset 0 0 0 1px #F4C3B0; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">NK</span>
+<span style="display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25">
+<span style="font-weight: 600; font-size: 14px">Nhóm CNPM - K19</span>
+<span style="font-size: 12px; color: #5C6878">Chủ không gian · 2 dự án</span>
+</span>
+<span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="caret" size="16" hint-size="16px,16px"></dc-import></span>
+</button>
+</div>
+
+<div style="flex: 1; padding: 8px 8px 12px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<sc-for list="{{personal}}" as="it" hint-placeholder-count="5">
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: {{it.color}}; font-weight: {{it.weight}}; background: {{it.bg}}; box-shadow: {{it.ring}}">
+<span style="display: inline-flex; color: {{it.icon}}"><dc-import name="Icon" glyph="{{it.glyph}}" size="18" hint-size="18px,18px"></dc-import></span>
+<span style="flex: 1">{{it.label}}</span>
+<sc-if value="{{it.hasCount}}" hint-placeholder-val="{{ true }}"><span style="min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: {{it.countBg}}; color: {{it.countInk}}; font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">{{it.count}}</span></sc-if>
+</a>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 1px">
+<div style="padding: 2px 8px 4px; font-size: 12px; font-weight: 600; color: #5C6878">Đã gắn sao</div>
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: #3C4757">
+<span style="flex: none; width: 30px; height: 20px; border-radius: 4px; background: #EEF1F5; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center">HACK</span>
+<span style="flex: 1">Hackathon 2026</span>
+</a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 1px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 4px; font-size: 12px; font-weight: 600; color: #5C6878"><span>Dự án</span><button type="button" aria-label="Tạo dự án trong không gian này" style="width: 22px; height: 22px; border: 0; border-radius: 4px; background: transparent; color: #5C6878; display: inline-flex; align-items: center; justify-content: center"><dc-import name="Icon" glyph="plus" size="14" hint-size="14px,14px"></dc-import></button></div>
+<sc-for list="{{projects}}" as="p" hint-placeholder-count="2">
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: {{p.color}}; font-weight: {{p.weight}}; background: {{p.bg}}; box-shadow: {{p.ring}}">
+<span style="flex: none; width: 30px; height: 20px; border-radius: 4px; background: {{p.codeBg}}; color: {{p.codeInk}}; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center">{{p.code}}</span>
+<span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{p.name}}</span>
+<sc-if value="{{p.live}}" hint-placeholder-val="{{ true }}"><span title="Có sprint đang chạy" style="width: 7px; height: 7px; border-radius: 50%; background: #1F7A4D; box-shadow: 0 0 0 3px #E3F3EA"></span></sc-if>
+</a>
+</sc-for>
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: #5C6878">
+<span style="display: inline-flex"><dc-import name="Icon" glyph="folder" size="18" hint-size="18px,18px"></dc-import></span>
+<span style="flex: 1">Tất cả dự án</span><span style="font-size: 11.5px; color: #8590A0">3</span>
+</a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 1px">
+<div style="padding: 2px 8px 4px; font-size: 12px; font-weight: 600; color: #5C6878">Không gian</div>
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: #3C4757"><span style="display: inline-flex; color: #5C6878"><dc-import name="Icon" glyph="users" size="18" hint-size="18px,18px"></dc-import></span><span style="flex: 1">Thành viên</span><span style="font-size: 11.5px; color: #8590A0">6</span></a>
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: #3C4757"><span style="display: inline-flex; color: #5C6878"><dc-import name="Icon" glyph="gear" size="18" hint-size="18px,18px"></dc-import></span><span style="flex: 1">Cài đặt không gian</span></a>
+</div>
+</div>
+
+<div style="border-top: 1px solid #EBEEF2; padding: 8px; display: flex; flex-direction: column; gap: 4px">
+<a href="QuanTri.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 8px; border-radius: 6px; text-decoration: none; background: #E8EFFC; color: #173A80; box-shadow: inset 0 0 0 1px #BDD0F2; font-weight: 500"><span style="display: inline-flex; color: #2457C5"><dc-import name="Icon" glyph="shield" size="18" hint-size="18px,18px"></dc-import></span><span style="flex: 1">Quản trị hệ thống</span></a>
+<div style="display: flex; gap: 4px">
+<button type="button" style="flex: 1; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: #5C6878; font: 12.5px 'Literata', Georgia, serif"><dc-import name="Icon" glyph="chevl" size="14" hint-size="14px,14px"></dc-import> Thu gọn</button>
+<button type="button" aria-label="Mở bảng lệnh (Ctrl K)" style="width: 32px; min-height: 30px; border: 0; border-radius: 6px; background: transparent; color: #5C6878; display: inline-flex; align-items: center; justify-content: center"><dc-import name="Icon" glyph="cmd" size="14" hint-size="14px,14px"></dc-import></button>
+</div>
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","inbox","mine","review","project"],"default":"overview"},"$preview":{"width":248,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+var active = this.props.active ?? 'overview';
+function style(on) {
+return on
+? { bg: '#FFFFFF', color: '#18202B', weight: 600, ring: '0 0 0 1px #DEE3EA', icon: '#C93C12' }
+: { bg: 'transparent', color: '#3C4757', weight: 400, ring: 'none', icon: '#5C6878' };
+}
+var items = [
+{ key: 'overview', label: 'Tổng quan', glyph: 'squares', count: 0 },
+{ key: 'inbox', label: 'Thông báo', glyph: 'inbox', count: 5 },
+{ key: 'mine', label: 'Việc của tôi', glyph: 'checks', count: 3, hot: true },
+{ key: 'review', label: 'Chờ tôi duyệt', glyph: 'seal', count: 2 },
+{ key: 'invites', label: 'Lời mời', glyph: 'mail', count: 1 }
+];
+var projects = [
+{ id: 'da', code: 'DA', name: 'Hệ thống quản lý dự án', live: true },
+{ id: 'web', code: 'WEB', name: 'Website khoa CNTT', live: false }
+];
+return {
+personal: items.map(function (it) {
+var s = style(it.key === active);
+return Object.assign({}, it, s, {
+hasCount: it.count > 0,
+countBg: it.hot ? '#A8322A' : '#EEF1F5',
+countInk: it.hot ? '#FFFFFF' : '#3C4757'
+});
+}),
+projects: projects.map(function (p) {
+var on = active === 'project' && p.id === 'da';
+var s = style(on);
+return Object.assign({}, p, s, { codeBg: on ? '#FDF1EC' : '#EEF1F5', codeInk: on ? '#C93C12' : '#3C4757' });
+})
+};
+}
+}
+</script>
+</body>
+</html>

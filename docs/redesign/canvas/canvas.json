@@ -1,0 +1,159 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AdminSidebar.dc.html": {
+      "h": 900,
+      "title": "Sidebar quản trị",
+      "w": 244,
+      "x": 1848,
+      "y": 5080
+    },
+    "BaoCao.dc.html": {
+      "expand": "fill",
+      "h": 1500,
+      "title": "Chi tiết dự án — tab Báo cáo",
+      "w": 1440,
+      "x": 1520,
+      "y": 1740
+    },
+    "ChiTietDuAn.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "title": "Chi tiết dự án — tab Tổng quan",
+      "w": 1440,
+      "x": 0,
+      "y": 1740
+    },
+    "DuAn.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Dự án",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "HeThietKe.dc.html": {
+      "h": 960,
+      "title": "Hệ thiết kế",
+      "w": 1440,
+      "x": 0,
+      "y": 5080
+    },
+    "Icon.dc.html": {
+      "h": 620,
+      "title": "Bộ biểu tượng Phosphor",
+      "w": 1000,
+      "x": 2172,
+      "y": 5080
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Đăng nhập",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "QuanTri.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "title": "Quản trị — Tổng quan hệ thống",
+      "w": 1440,
+      "x": 0,
+      "y": 3620
+    },
+    "QuanTriTaiKhoan.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Quản trị — Tài khoản",
+      "w": 1440,
+      "x": 1520,
+      "y": 3620,
+      "is_interactive": true
+    },
+    "Sidebar.dc.html": {
+      "h": 900,
+      "title": "Sidebar người dùng",
+      "w": 248,
+      "x": 1520,
+      "y": 5080
+    },
+    "TongQuan.dc.html": {
+      "expand": "fill",
+      "h": 1180,
+      "title": "Tổng quan",
+      "w": 1440,
+      "x": 1520,
+      "y": 0,
+      "is_interactive": true
+    },
+    "ViecCuaToi.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Việc của tôi",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "is_interactive": true
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-22T04:40:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 6000,
+      "text": "Ứng dụng người dùng",
+      "w": 240,
+      "x": 0,
+      "y": -290
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Dự án",
+      "w": 240,
+      "x": 0,
+      "y": 1450
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Quản trị hệ thống",
+      "w": 240,
+      "x": 0,
+      "y": 3330
+    },
+    "t4": {
+      "kind": "title1",
+      "maxW": 3172,
+      "text": "Hệ thiết kế và thành phần",
+      "w": 240,
+      "x": 0,
+      "y": 4790
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "TongQuan.dc.html",
+    "ViecCuaToi.dc.html",
+    "DuAn.dc.html",
+    "ChiTietDuAn.dc.html",
+    "BaoCao.dc.html",
+    "QuanTri.dc.html",
+    "QuanTriTaiKhoan.dc.html",
+    "HeThietKe.dc.html",
+    "Sidebar.dc.html",
+    "AdminSidebar.dc.html",
+    "Icon.dc.html"
+  ],
+  "pages": [],
+  "title": "Hệ thống quản lý dự án — Redesign"
+}

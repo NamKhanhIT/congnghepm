@@ -19,8 +19,11 @@ async function proxy(request, context) {
     ? await request.arrayBuffer()
     : undefined;
 
+  // Giữ nguyên query string (?page=, ?download=1, ?v=...) khi chuyển tiếp.
+  const search = new URL(request.url).search;
+
   try {
-    const reply = await fetch(`${backend}/api/${path.join('/')}`, {
+    const reply = await fetch(`${backend}/api/${path.join('/')}${search}`, {
       method: request.method,
       headers,
       body,
@@ -30,9 +33,19 @@ async function proxy(request, context) {
     });
 
     const outgoing = new Headers({ 'Cache-Control': 'no-store' });
-    for (const name of ['content-type', 'set-cookie', 'etag', 'x-content-type-options']) {
+    // Header của tệp tải về (tên tệp, inline/attachment, chính sách an toàn) phải đi qua proxy.
+    const passHeaders = [
+      'content-type', 'etag', 'x-content-type-options', 'content-disposition', 'content-length',
+      'content-security-policy', 'cross-origin-resource-policy',
+    ];
+    for (const name of passHeaders) {
       if (reply.headers.has(name)) outgoing.set(name, reply.headers.get(name));
     }
+    // Có thể có nhiều Set-Cookie: chuyển từng cái, không gộp.
+    const cookies = typeof reply.headers.getSetCookie === 'function'
+      ? reply.headers.getSetCookie()
+      : [reply.headers.get('set-cookie')].filter(Boolean);
+    for (const cookie of cookies) outgoing.append('set-cookie', cookie);
     return new Response(reply.body, { status: reply.status, headers: outgoing });
   } catch {
     return Response.json(

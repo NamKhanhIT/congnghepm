@@ -1,10 +1,10 @@
 /* ==========================================================================
    VĂN PHÒNG THÔNG MINH CẤP XÃ — Hệ thiết kế dùng chung (UBND xã Nam Đàn)
-   Be Vietnam Pro · Lucide · giao diện sáng, navy chủ đạo · mục tiêu WCAG 2.2 AA
+   Literata · Phosphor · giao diện sáng, navy chủ đạo · mục tiêu WCAG 2.2 AA
    Mọi kích thước responsive dùng container query theo vùng .app (không phụ thuộc viewport).
    ========================================================================== */
 :root{
-  --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --font:var(--font-literata),'Literata',Georgia,'Times New Roman',serif;
   /* nền & chữ */
   --bg:#F2F5F9; --surface:#FFFFFF; --surface-2:#F7F9FC; --surface-3:#EEF2F7;
   --line:#D3DCE8; --line-soft:#E6EBF2; --line-strong:#B7C3D3;
@@ -482,7 +482,7 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 /* ==========================================================================
    RESPONSIVE (container query theo vùng .app): 1100 = laptop gọn · 760 = điện thoại
    ========================================================================== */
-@container app (max-width:1180px){
+@media (max-width:1180px){
   :root{--sb-w:224px}
   .page{padding:20px 20px 48px}
   .grid-main,.grid-side{grid-template-columns:minmax(0,1fr)}
@@ -491,7 +491,7 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
   .kb{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hide-md{display:none!important}
 }
-@container app (max-width:760px){
+@media (max-width:760px){
   .appbody{grid-template-columns:minmax(0,1fr);min-height:0}
   .sidebar{display:none}
   .simbar{padding:6px 14px;font-size:12.5px}
@@ -568,22 +568,22 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .tsearch{z-index:31}
 .pfoot{display:flex;gap:16px;flex-wrap:wrap;color:var(--ink-4);font-size:13px;padding-top:6px}
 .ph-box{border:2px dashed var(--line-strong);border-radius:var(--r-lg);padding:60px 24px;text-align:center;color:var(--ink-3);background:var(--surface-2)}
-@container app (max-width:760px){
+@media (max-width:760px){
   .menu{position:fixed;left:12px;right:12px;top:64px;width:auto}
   .sres{position:fixed;left:10px;right:10px;top:60px}
 }
 .li a.ttl{color:var(--ink);font-weight:600;display:inline;text-decoration:none}
 .li a.ttl:hover{color:var(--primary);text-decoration:underline}
-@container app (max-width:760px){.m-search{display:inline-flex!important}}
+@media (max-width:760px){.m-search{display:inline-flex!important}}
 .li .due{white-space:normal}
 
 /* ---------- hai khung (nhập văn bản AI) ---------- */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .pane-tabs{display:none}
-@container app (max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}}
-@container app (max-width:760px){.pane-tabs{display:inline-flex}.split .pane.hide-mp{display:none}}
+@media (max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.pane-tabs{display:inline-flex}.split .pane.hide-mp{display:none}}
 .sticky-pane{position:sticky;top:76px}
-@container app (max-width:1180px){.sticky-pane{position:static}}
+@media (max-width:1180px){.sticky-pane{position:static}}
 .pl{padding:1px 3px;border-radius:3px}
 .pl.hl{background:#FFE9A8;outline:2px solid #D18B00}
 .tag-sm{font-size:12.5px}
@@ -602,17 +602,17 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .mini-dot{position:relative}
 .mini-dot:after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--teal)}
 .mini-dot.today:after{background:#fff}
-@container app (max-width:760px){.tgw{min-width:640px}}
+@media (max-width:760px){.tgw{min-width:640px}}
 
 .grid-side.wk{grid-template-columns:minmax(0,1fr) 300px}
 .tg-ev{white-space:normal;word-break:break-word}
 .tg-ev small{font-size:11.5px}
-@container app (max-width:1180px){.grid-side.wk{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){.grid-side.wk{grid-template-columns:minmax(0,1fr)}}
 .tg-ev{word-break:normal;overflow-wrap:break-word;padding:3px 5px;font-size:12px}
 .textarea[disabled]{background:var(--surface-3);color:var(--ink-3)}
 .paper .wm{font-size:34px;text-align:center;white-space:normal;line-height:1.1;padding:0 10%}
-@container app (max-width:760px){.demo{left:auto;right:12px}.demo-p{left:auto;right:0}}
-@container app (max-width:760px){.zone-tag{display:none}}
+@media (max-width:760px){.demo{left:auto;right:12px}.demo-p{left:auto;right:0}}
+@media (max-width:760px){.zone-tag{display:none}}
 
 /* ===================== v2: nhóm điều hướng có màu, chuông thông báo, phân trang, bảng, AI, cấu hình ===================== */
 .ng-home{--gc:#1B4380;--gbg:transparent;--gline:transparent;--gcd:#C9D8EE}
@@ -756,13 +756,13 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .ds-gallery svg{width:24px;height:24px;color:var(--navy-900)}
 .solo-note{margin:16px 24px;padding:10px 14px;border-radius:8px;background:var(--primary-50);color:var(--navy-800);font-size:13.5px;font-family:var(--font)}
 
-@container app (max-width:1180px){
+@media (max-width:1180px){
   .setlay{grid-template-columns:1fr}
   .setnav{position:static;flex-direction:row;flex-wrap:wrap;gap:6px}
   .setnav .sn-h{display:none}
   .setnav button{border:1px solid var(--line);background:#fff;min-height:38px;padding:6px 12px}
 }
-@container app (max-width:760px){
+@media (max-width:760px){
   .dt thead{display:none}
   .dt,.dt tbody{display:block}
   .dt tr{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line-soft)}
@@ -792,10 +792,10 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .pfh .badge,.set-row .tag-open{white-space:normal;height:auto;min-height:26px;padding-top:3px;padding-bottom:3px;line-height:1.35}
 .preview-hdr .brand-org{color:var(--navy-800)}.preview-hdr .brand-app{color:var(--navy-900)}.preview-hdr .brand-prov{color:var(--ink-3)}
 .preview-hdr .emblem{background:transparent;border-color:var(--line-strong);color:var(--ink-4)}
-@container app (max-width:760px){.chm{min-width:600px}}
+@media (max-width:760px){.chm{min-width:600px}}
 .demo{left:calc(var(--sb-w) + 16px);right:auto}
 .demo-p{left:0;right:auto}
-@container app (max-width:1180px){.demo{left:auto;right:16px}.demo-p{left:auto;right:0}}
+@media (max-width:1180px){.demo{left:auto;right:16px}.demo-p{left:auto;right:0}}
 .demo.is-hidden{display:none}
 
 /* ==========================================================================
@@ -900,5 +900,5 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 
 /* ---------- tab hồ sơ ---------- */
 .account-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:20px;align-items:start}
-@container app (max-width:1180px){.account-grid{grid-template-columns:1fr}}
+@media (max-width:1180px){.account-grid{grid-template-columns:1fr}}
 

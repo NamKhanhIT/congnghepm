@@ -101,3 +101,17 @@
   .myrow,.slist-i{grid-template-columns:auto minmax(0,1fr);row-gap:6px}
   .myrow>*:last-child,.slist-i>*:last-child{grid-column:1/-1}
 }
+
+/* ---------- Sprint 4: minh chứng nhiều tệp, kéo thả ---------- */
+.ev-drop{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border:1.5px dashed var(--line);border-radius:10px;color:var(--ink-3);font-size:13px;cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.ev-drop:hover,.ev-drop:focus-visible,.ev-drop.is-over{border-color:var(--primary);background:var(--primary-50);color:var(--primary);outline:none}
+.ev-queue{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.ev-q{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0}
+.ev-q-done{color:var(--teal)}
+.ev-q-error{color:var(--bad)}
+.ev-q-pending{color:var(--ink-3)}
+.ev-q-pending .ic{animation:ev-spin 1s linear infinite}
+@keyframes ev-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ev-q-pending .ic{animation:none}}
+.rm-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-2)}
+.rm-meta b{font-weight:600;color:var(--ink)}

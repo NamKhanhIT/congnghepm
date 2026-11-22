@@ -74,3 +74,4 @@ Write-Host "==> Seed xong. Dang nhap voi 3 tai khoan sau (mat khau chung: Demo@2
 Write-Host "    namkhanh@cnpm.vn  - Nguyen Nam Khanh  - truong du an"
 Write-Host "    symao@cnpm.vn    - Nguyen Sy Mao    - thanh vien"
 Write-Host "    huuquyen@cnpm.vn - Nguyen Huu Quyen - thanh vien"
+Write-Host "    admin@cnpm.vn    - Quan tri he thong - can chay database/004_admin.sql (bang superuser) truoc"

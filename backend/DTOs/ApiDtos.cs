@@ -6,7 +6,10 @@ public record ApiError(string Code, string Message);
 public record RegisterRequest(string Email, string FullName, string Password);
 public record LoginRequest(string Email, string Password);
 
-public record UserDto(Guid Id, string Email, string FullName, string? AvatarUrl = null);
+public record UserDto(Guid Id, string Email, string FullName, string? AvatarUrl = null, string SystemRole = "user", bool MustChangePassword = false, bool AdminElevated = false, DateTimeOffset? AdminElevatedUntil = null);
+public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public record ElevateRequest(string Password);
+public record AuthConfigDto(bool AllowSelfSignup, int MinPasswordLength, string SystemName, string SupportContact);
 public record SessionDto(UserDto User, string CsrfToken);
 
 public record WorkspaceDto(Guid Id, string Name, string Role, DateTimeOffset CreatedAt);

@@ -14,11 +14,15 @@ const KIND_ICON = {
   taskAssigned: 'user-check',
   taskStatus: 'swap',
   taskReminder: 'bell-ring',
+  taskDueSoon: 'hourglass',
+  taskOverdue: 'seal-warn',
+  attachmentAdded: 'clip',
   projectInvitation: 'mail',
   invitationAccepted: 'user-check',
   roleChanged: 'badge-check',
   projectTransfer: 'folder',
   comment: 'message',
+  system: 'megaphone',
 };
 
 export default function NotificationBell() {
@@ -116,11 +120,11 @@ export default function NotificationBell() {
         className={`tbtn${open ? ' on' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={unread > 0 ? `Thông báo (${unread} chưa đọc)` : 'Thông báo'}
+        aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
         onClick={toggle}
       >
         <Icon name="bell" />
-        {unread > 0 ? <span className="bubble">{unread > 99 ? '99+' : unread}</span> : null}
+        {unread > 0 ? <span className="bell-dot" aria-hidden="true" /> : null}
       </button>
 
       {open ? (
@@ -163,9 +167,11 @@ export default function NotificationBell() {
           </div>
 
           <div className="npop-f">
-            <span className="small muted">Bấm vào thông báo để mở công việc tương ứng.</span>
-            <button type="button" className="btn btn-sm btn-g" onClick={() => { setOpen(false); router.push('/tai-khoan'); }}>
-              Cấu hình thông báo
+            <button type="button" className="btn btn-sm btn-g" onClick={() => { setOpen(false); router.push('/thong-bao'); }}>
+              Xem tất cả <Icon name="arrow-r" size="sm" />
+            </button>
+            <button type="button" className="btn btn-sm btn-g" onClick={() => { setOpen(false); router.push('/tai-khoan?tab=thong-bao'); }}>
+              <Icon name="sliders" size="sm" /> Cấu hình
             </button>
           </div>
         </div>

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chi tiết dự án — Báo cáo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600;7..72,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#C93C12}a:hover{color:#962D0C}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1500px; background: #F4F6F8; font-family: 'Literata', Georgia, serif; color: #18202B; font-size: 14px; line-height: 1.55">
+<div style="flex: 0 0 248px; display: flex"><dc-import name="Sidebar" active="project" hint-size="248px,900px"></dc-import></div>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid #DEE3EA; flex-wrap: wrap; font-size: 13.5px">
+<nav aria-label="Đường dẫn" style="display: flex; align-items: center; gap: 6px; color: #5C6878"><a href="DuAn.dc.html" style="color: #5C6878">Dự án</a><dc-import name="Icon" glyph="right" size="12" hint-size="12px,12px"></dc-import><a href="#" style="color: #5C6878">Nhóm CNPM - K19</a><dc-import name="Icon" glyph="right" size="12" hint-size="12px,12px"></dc-import><b style="color: #18202B">Hệ thống quản lý dự án</b></nav>
+<button type="button" style="display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 3px 10px 3px 3px; border: 1px solid #DEE3EA; border-radius: 999px; background: #FFFFFF; font: 600 13.5px 'Literata', Georgia, serif; color: #18202B"><span style="width: 26px; height: 26px; border-radius: 50%; background: #2E7D5B; color: #FFFFFF; font-size: 11px; display: inline-flex; align-items: center; justify-content: center">NK</span> Nguyễn Nam Khánh</button>
+</header>
+
+<main style="padding: 20px 28px 48px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-family: 'Literata', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.2">Hệ thống quản lý dự án</h1>
+
+<nav role="tablist" style="display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid #DEE3EA">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="8">
+<a href="{{t.href}}" role="tab" aria-selected="{{t.on}}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; text-decoration: none; font-size: 14px; font-weight: {{t.weight}}; color: {{t.ink}}; border-bottom: 2px solid {{t.line}}; margin-bottom: -1px"><dc-import name="Icon" glyph="{{t.glyph}}" size="16" hint-size="16px,16px"></dc-import>{{t.label}}</a>
+</sc-for>
+</nav>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-left: 1px solid #EBEEF2">
+<span style="font-size: 12.5px; color: #5C6878">{{k.label}}</span>
+<span style="font-family: 'Literata', Georgia, serif; font-size: 32px; font-weight: 600; line-height: 1.15; color: {{k.ink}}">{{k.value}}</span>
+<span style="font-size: 12.5px; color: #5C6878">{{k.sub}}</span>
+</div>
+</sc-for>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #EBEEF2">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="chartline" size="18" hint-size="18px,18px"></dc-import></span>Biểu đồ Burndown</span>
+<div style="display: flex; gap: 8px">
+<label style="position: absolute; left: -9999px" for="bc-sprint">Chọn sprint</label>
+<select id="bc-sprint" style="height: 32px; border: 1px solid #7D8796; border-radius: 6px; padding: 0 10px; font: 13.5px 'Literata', Georgia, serif; background: #FFFFFF"><option>Sprint 7 — đang chạy</option><option>Sprint 6 — đã kết thúc</option><option>Sprint 8 — kế hoạch</option></select>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #C3CBD6; border-radius: 6px; background: #FFFFFF; font: 600 13.5px 'Literata', Georgia, serif; color: #18202B"><dc-import name="Icon" glyph="csv" size="14" hint-size="14px,14px"></dc-import> Xuất CSV</button>
+</div>
+</div>
+<div style="padding: 16px">
+<svg viewBox="0 0 1000 260" role="img" aria-label="Burndown Sprint 7: 10 việc, sau 10 ngày còn 6 việc; đường lý tưởng về 0 ở ngày 14" style="width: 100%; height: auto; display: block; font-family: 'JetBrains Mono', monospace">
+<line x1="40" x2="990" y1="20" y2="20" stroke="#EBEEF2"></line>
+<line x1="40" x2="990" y1="120" y2="120" stroke="#EBEEF2"></line>
+<line x1="40" x2="990" y1="220" y2="220" stroke="#DEE3EA"></line>
+<text x="32" y="24" text-anchor="end" font-size="11" fill="#5C6878">10</text>
+<text x="32" y="124" text-anchor="end" font-size="11" fill="#5C6878">5</text>
+<text x="32" y="224" text-anchor="end" font-size="11" fill="#5C6878">0</text>
+<line x1="40" y1="20" x2="990" y2="220" stroke="#C3CBD6" stroke-width="1.5" stroke-dasharray="6 5"></line>
+<polyline points="40,20 108,20 176,40 244,40 311,60 379,80 447,80 515,100 583,120 651,120 719,140" fill="none" stroke="#C93C12" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"></polyline>
+<circle cx="719" cy="140" r="5" fill="#FFFFFF" stroke="#C93C12" stroke-width="2.6"></circle>
+<text x="40" y="248" font-size="11" fill="#5C6878">12/11</text>
+<text x="719" y="248" font-size="11" fill="#18202B" text-anchor="middle">Hôm nay · còn 6</text>
+<text x="990" y="248" font-size="11" fill="#5C6878" text-anchor="end">26/11</text>
+</svg>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: #5C6878">
+<span style="display: inline-flex; gap: 16px"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; border-top: 2px dashed #C3CBD6"></span>Đường lý tưởng</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 3px; background: #C93C12"></span>Việc còn lại thực tế</span></span>
+<span>Mục tiêu: Dashboard theo vai trò, Burndown và khu quản trị hệ thống — còn 4 ngày</span>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #EBEEF2"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="chart" size="18" hint-size="18px,18px"></dc-import></span>Việc hoàn thành mỗi tuần</span><span style="font-size: 13px; color: #5C6878">8 tuần gần nhất</span></div>
+<div style="padding: 16px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; align-items: end; height: 150px">
+<sc-for list="{{weeks}}" as="w" hint-placeholder-count="8">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; height: 100%">
+<b style="font-size: 12.5px">{{w.v}}</b>
+<span style="width: 60%; height: {{w.h}}; background: {{w.c}}; border-radius: 3px 3px 0 0"></span>
+<span style="font-size: 11.5px; color: #5C6878">{{w.l}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #EBEEF2"><span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="flag" size="18" hint-size="18px,18px"></dc-import></span>Việc hoàn thành mỗi sprint</span><span style="font-size: 13px; color: #5C6878">thay cho velocity — dự án không dùng story point</span></div>
+<div style="padding: 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: end; height: 150px">
+<sc-for list="{{sprints}}" as="w" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; height: 100%">
+<b style="font-size: 12.5px">{{w.v}}</b>
+<span style="width: 50%; height: {{w.h}}; background: {{w.c}}; border-radius: 3px 3px 0 0"></span>
+<span style="font-size: 11.5px; color: #5C6878">{{w.l}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #DEE3EA; border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #EBEEF2; font-weight: 600"><span style="color: #5C6878; display: inline-flex"><dc-import name="Icon" glyph="users" size="18" hint-size="18px,18px"></dc-import></span>Khối lượng theo thành viên</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 13.5px">
+<thead><tr style="background: #F9FAFB; color: #5C6878; font-size: 12px; text-align: left"><th style="padding: 8px 12px; font-weight: 600">Thành viên</th><th style="padding: 8px 12px; font-weight: 600">Vai trò</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Đang mở</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Chờ duyệt</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Trễ hạn</th><th style="padding: 8px 12px; font-weight: 600; text-align: right">Hoàn thành</th><th style="padding: 8px 12px; font-weight: 600; width: 200px">Tỷ lệ hoàn thành</th></tr></thead>
+<tbody>
+<sc-for list="{{people}}" as="m" hint-placeholder-count="4">
+<tr style="border-top: 1px solid #EBEEF2">
+<td style="padding: 8px 12px"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 26px; height: 26px; border-radius: 50%; background: {{m.av}}; color: #FFFFFF; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">{{m.ini}}</span>{{m.name}}</span></td>
+<td style="padding: 8px 12px; color: #5C6878">{{m.role}}</td>
+<td style="padding: 8px 12px; text-align: right">{{m.open}}</td>
+<td style="padding: 8px 12px; text-align: right">{{m.review}}</td>
+<td style="padding: 8px 12px; text-align: right; font-weight: 600; color: {{m.lateInk}}">{{m.late}}</td>
+<td style="padding: 8px 12px; text-align: right">{{m.done}}</td>
+<td style="padding: 8px 12px"><span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #EEF1F5; overflow: hidden"><span style="display: block; height: 100%; width: {{m.pct}}; background: #1F7A4D"></span></span><span style="font-size: 12.5px; color: #5C6878">{{m.pct}}</span></span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+var tabs = [
+{ label: 'Tổng quan', glyph: 'squares', href: 'ChiTietDuAn.dc.html' },
+{ label: 'Bảng', glyph: 'kanban', href: '#' },
+{ label: 'Backlog và danh sách', glyph: 'rows', href: '#' },
+{ label: 'Sprint', glyph: 'timer', href: '#' },
+{ label: 'Báo cáo', glyph: 'chartline', href: '#', on: true },
+{ label: 'Thành viên', glyph: 'users', href: '#' },
+{ label: 'Phân quyền', glyph: 'shield', href: '#' },
+{ label: 'GitHub', glyph: 'github', href: '#' }
+];
+var wk = [4, 6, 3, 9, 12, 7, 10, 5], wl = ['04/10', '11/10', '18/10', '25/10', '01/11', '08/11', '15/11', '22/11'];
+var sp = [{ l: 'Sprint 5', v: 9 }, { l: 'Sprint 6', v: 12 }, { l: 'Sprint 7', v: 4 }, { l: 'Sprint 8', v: 0 }];
+return {
+tabs: tabs.map(function (t) { return Object.assign({}, t, { on: Boolean(t.on), weight: t.on ? 600 : 500, ink: t.on ? '#18202B' : '#5C6878', line: t.on ? '#C93C12' : 'transparent' }); }),
+kpis: [
+{ label: 'Đã hoàn thành', value: '5', sub: 'trên 14 công việc', ink: '#18202B' },
+{ label: 'Thời gian từ tạo đến xong', value: '6,4', sub: 'ngày, trung bình', ink: '#18202B' },
+{ label: 'Xong đúng hạn', value: '60%', sub: '3/5 việc có hạn chót', ink: '#18202B' },
+{ label: 'Đang trễ hạn', value: '3', sub: 'việc chưa xong đã quá hạn', ink: '#A8322A' }
+],
+weeks: wk.map(function (v, i) { return { v: v, l: wl[i], h: (v / 12 * 100) + 'px', c: i === wk.length - 1 ? '#2457C5' : '#7E9BDB' }; }),
+sprints: sp.map(function (s, i) { return { v: s.v, l: s.l, h: (s.v / 12 * 100) + 'px', c: i === 2 ? '#2457C5' : '#7E9BDB' }; }),
+people: [
+{ ini: 'SM', name: 'Nguyễn Sỹ Mao', av: '#2457C5', role: 'Thành viên', open: 5, review: 1, late: 1, lateInk: '#A8322A', done: 2, pct: '29%' },
+{ ini: 'HQ', name: 'Nguyễn Hữu Quyền', av: '#5B4B8A', role: 'Thành viên', open: 3, review: 1, late: 1, lateInk: '#A8322A', done: 2, pct: '40%' },
+{ ini: 'NK', name: 'Nguyễn Nam Khánh', av: '#2E7D5B', role: 'Trưởng dự án', open: 2, review: 0, late: 0, lateInk: '#8590A0', done: 1, pct: '33%' },
+{ ini: 'TH', name: 'Trần Thị Hường', av: '#9A3B5C', role: 'Thành viên', open: 2, review: 0, late: 0, lateInk: '#8590A0', done: 0, pct: '0%' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

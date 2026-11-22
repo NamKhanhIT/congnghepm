@@ -55,7 +55,7 @@ export function TimeField({value='',onInput,onChange,className='input',...props}
   return React.createElement('span',{className:'time-field',style},
     React.createElement('input',{...props,type:'text',className,value:time,placeholder:'HH:mm',inputMode:'numeric',maxLength:5,pattern:'(?:[01]?[0-9]|2[0-3]):[0-5][0-9]',onInput:event=>emit(event)}),
     React.createElement('button',{type:'button',className:'time-trigger',disabled:props.disabled,'aria-label':'Chọn giờ Việt Nam',onPointerDown:event=>{event.preventDefault();openNativePicker(native.current);},onClick:()=>openNativePicker(native.current)},React.createElement('svg',{className:'ic ic-sm',viewBox:'0 0 24 24'},React.createElement('use',{href:'#i-clock'}))),
-    React.createElement('input',{ref:native,type:'time',className:'native-time',lang:'vi-VN',step:60,value:time,disabled,tabIndex:-1,'aria-label':'Bộ chọn giờ Việt Nam',onChange:emit}));
+    React.createElement('input',{ref:native,type:'time',className:'native-time',lang:'vi-VN',step:60,value:time,disabled:props.disabled,tabIndex:-1,'aria-label':'Bộ chọn giờ Việt Nam',onChange:emit}));
 }
 
 // Ô nhập ngày giờ theo định dạng Việt Nam: DD-MM-YYYY và HH:mm.

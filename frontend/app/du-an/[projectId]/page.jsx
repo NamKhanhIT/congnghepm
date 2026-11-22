@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '../../../lib/api.mjs';
 import { Icon } from '../../../components/Icon.jsx';
 import Shell from '../../../components/Shell.jsx';
@@ -12,6 +12,9 @@ import EvidencePanel from '../../../components/EvidencePanel.jsx';
 import ReminderPanel from '../../../components/ReminderPanel.jsx';
 import InviteMemberModal, { InvitationList } from '../../../components/InviteMemberModal.jsx';
 import { useSession } from '../../../components/SessionProvider.jsx';
+import { Drawer } from '../../../components/Bits.jsx';
+import { ProjectOverview, ProjectReports } from '../../../components/ProjectInsights.jsx';
+import { readStars, sprintRemaining, toggleStar } from '../../../lib/ui.mjs';
 import { useToast } from '../../../components/ToastProvider.jsx';
 import { DateField, DateTimeField } from '../../../lib/date-fields.mjs';
 import { toVnLocalISO, fromVnLocalISO, formatVnDate } from '../../../lib/vn-datetime.mjs';
@@ -27,14 +30,18 @@ import {
   TASK_STATUSES,
 } from '../../../lib/constants.mjs';
 
+// Tab ngang trong dự án — đồng bộ với ?tab= trên URL để chia sẻ đường dẫn được.
 const VIEWS = [
-  { value: 'kanban', label: 'Bảng công việc', icon: 'kanban' },
-  { value: 'list', label: 'Danh sách', icon: 'list' },
-  { value: 'sprint', label: 'Sprint', icon: 'calendar' },
+  { value: 'overview', label: 'Tổng quan', icon: 'squares' },
+  { value: 'kanban', label: 'Bảng', icon: 'kanban', param: 'board' },
+  { value: 'list', label: 'Backlog & danh sách', icon: 'rows' },
+  { value: 'sprint', label: 'Sprint', icon: 'timer' },
+  { value: 'reports', label: 'Báo cáo', icon: 'chart-line' },
   { value: 'members', label: 'Thành viên', icon: 'users' },
   { value: 'permissions', label: 'Phân quyền', icon: 'shield' },
-  { value: 'github', label: 'GitHub', icon: 'link' },
+  { value: 'github', label: 'GitHub', icon: 'github' },
 ];
+const viewFromParam = (value) => VIEWS.find((v) => v.param === value || v.value === value)?.value ?? null;
 
 const EMPTY_FILTERS = { status: '', assignee: '', priority: '', sprint: '', q: '' };
 
@@ -54,7 +61,26 @@ export default function ProjectPage({ params }) {
   const [commits, setCommits] = useState([]);
   const [history, setHistory] = useState([]);
 
-  const [view, setView] = useState('kanban');
+  const [view, setViewState] = useState('overview');
+  const [myPerms, setMyPerms] = useState({});
+  const [starred, setStarred] = useState(false);
+
+  // Đổi tab và ghi vào URL (?tab=) mà không tải lại trang.
+  const setView = useCallback((next) => {
+    setViewState(next);
+    const params = new URLSearchParams(window.location.search);
+    params.set('tab', VIEWS.find((v) => v.value === next)?.param ?? next);
+    params.delete('new');
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = viewFromParam(params.get('tab'));
+    if (wanted) setViewState(wanted);
+    if (params.get('new') === '1') { setViewState(wanted ?? 'kanban'); setShowCreate(true); }
+    setStarred(readStars().includes(projectId));
+  }, [projectId]);
   const [loadingData, setLoadingData] = useState(true);
   const [openTaskId, setOpenTaskId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -102,6 +128,16 @@ export default function ProjectPage({ params }) {
       } catch {
         setRepository(null);
       }
+
+      // Quyền hiệu lực của chính mình (vai trò + ghi đè trong ma trận) để ẩn/hiện tab và nút.
+      if (user?.id) {
+        try {
+          const cells = await api.get(`/projects/${projectId}/permissions/${user.id}`);
+          setMyPerms(Object.fromEntries((cells ?? []).map((c) => [c.permission, c.granted])));
+        } catch {
+          setMyPerms({});
+        }
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         router.replace('/dang-nhap');
@@ -111,7 +147,7 @@ export default function ProjectPage({ params }) {
     } finally {
       setLoadingData(false);
     }
-  }, [projectId, router, push]);
+  }, [projectId, router, push, user?.id]);
 
   useEffect(() => {
     if (sessionLoading) return;
@@ -125,10 +161,27 @@ export default function ProjectPage({ params }) {
   const openTask = tasks.find((item) => item.id === openTaskId) ?? null;
 
   // Mở công việc theo tham số ?task= trong URL (thông báo bấm vào sẽ tới đây).
+  // ?panel=evidence: cuộn tới mục minh chứng trong drawer (Tổng quan gửi tới khi thiếu minh chứng).
+  const evidenceRef = useRef(null);
+  const [focusPanel, setFocusPanel] = useState(null);
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('task');
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get('task');
     if (wanted) setOpenTaskId(wanted);
+    if (wanted && params.get('panel') === 'evidence') setFocusPanel('evidence');
   }, []);
+
+  useEffect(() => {
+    if (focusPanel !== 'evidence' || !openTaskId || !tasks.some((item) => item.id === openTaskId)) return;
+    const timer = setTimeout(() => {
+      const node = evidenceRef.current;
+      if (!node) return;
+      node.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      node.focus({ preventScroll: true });
+      setFocusPanel(null);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [focusPanel, openTaskId, tasks]);
 
   useEffect(() => {
     if (!openTaskId) return;
@@ -140,6 +193,7 @@ export default function ProjectPage({ params }) {
   }, [openTaskId, tasks]);
 
   const canManage = project?.role === 'manager';
+  const can = (key) => canManage || Boolean(myPerms[key]);
 
   // Minh chứng: mọi thành viên đều đính kèm được, trừ trưởng thì xoá được.
   const canUploadEvidence = project?.role === 'manager' || project?.role === 'member';
@@ -400,39 +454,82 @@ export default function ProjectPage({ params }) {
   }
 
   const backlog = tasks.filter((task) => !task.sprintId);
+  const activeSprint = sprints.find((sprint) => sprint.status === 'active') ?? null;
+  const reviewCount = tasks.filter((task) => task.status === 'review').length;
   const sprintName = (id) => sprints.find((sprint) => sprint.id === id)?.name ?? null;
 
   return (
-    <Shell crumbs={[{ label: 'Dự án' }, { label: project.code }, { label: project.name }]}>
-      <div className="phead">
-        <div>
+    <Shell crumbs={[
+      { label: 'Dự án', href: '/du-an' },
+      ...(workspaces.find((ws) => ws.id === project.workspaceId) ? [{ label: workspaces.find((ws) => ws.id === project.workspaceId).name, href: `/khong-gian/${project.workspaceId}` }] : []),
+      { label: project.name },
+    ]}>
+      <div className="pj-head">
+        <div className="pj-title">
+          <div className="row g8 wrap">
+            <span className="tagp">{project.code}</span>
+            <span className={`badge ${canManage ? 'b-acc' : 'b-neu'}`}>{canManage ? 'Trưởng dự án' : 'Thành viên'}</span>
+            {activeSprint ? (
+              <span className="badge b-ok" title={activeSprint.goal || ''}><span className="dot" /> {activeSprint.name} · {sprintRemaining(activeSprint.endDate)}</span>
+            ) : <span className="badge b-neu">Chưa có sprint đang chạy</span>}
+            {canManage && reviewCount > 0 ? (
+              <button type="button" className="badge b-warn as-btn" onClick={() => { setView('kanban'); setFilters({ ...EMPTY_FILTERS, status: 'review' }); }}>
+                Chờ duyệt ({reviewCount})
+              </button>
+            ) : null}
+          </div>
           <h1 className="ptitle">{project.name}</h1>
-          <p className="psub">
-            <span className="tagp">{project.code}</span> · {project.description || 'Chưa có mô tả.'}
-          </p>
+          <p className="psub clamp2">{project.description || 'Chưa có mô tả dự án.'}</p>
         </div>
-        <div className="pact">
-          <span className={`badge ${canManage ? 'b-info' : 'b-neu'}`}>{canManage ? 'Trưởng dự án' : 'Thành viên'}</span>
-          {canManage ? (
-            <button className="btn" onClick={() => setShowSettings((value) => !value)}>
-              <Icon name="settings" size="sm" /> Tuỳ biến dự án
+        <div className="pj-side">
+          <div className="pj-prog">
+            <div className="row-b small"><span className="muted">Tiến độ dự án</span><b className="num">{tasks.filter((t) => t.status === 'done').length}/{tasks.length} việc</b></div>
+            <div className="stk" aria-hidden="true">
+              {['todo', 'doing', 'review', 'done'].map((st) => {
+                const n = tasks.filter((t) => t.status === st).length;
+                return n ? <i key={st} className={`s-${st}`} style={{ width: `${(n / Math.max(1, tasks.length)) * 100}%` }} /> : null;
+              })}
+            </div>
+          </div>
+          <div className="pact">
+            <button type="button" className={`btn btn-sm btn-ic star${starred ? ' on' : ''}`} aria-pressed={starred} aria-label={starred ? 'Bỏ gắn sao' : 'Gắn sao dự án'}
+              title={starred ? 'Bỏ gắn sao' : 'Gắn sao để hiện ở thanh bên'} onClick={() => setStarred(toggleStar(projectId).includes(projectId))}>
+              <Icon name={starred ? 'star-fill' : 'star'} size="sm" />
             </button>
-          ) : null}
-          <button className="btn btn-p" onClick={() => setShowCreate((value) => !value)}>
-            <Icon name="plus" size="sm" /> Công việc mới
-          </button>
+            {canManage ? (
+              <button className="btn btn-sm" onClick={() => setShowSettings((value) => !value)}>
+                <Icon name="settings" size="sm" /> Cài đặt dự án
+              </button>
+            ) : null}
+            {can('task.create') ? (
+              <button className="btn btn-sm btn-p" onClick={() => setShowCreate(true)}>
+                <Icon name="plus" size="sm" /> Công việc
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
 
       <div className="tabs" role="tablist">
-        {VIEWS.map((item) => (
+        {VIEWS.filter((item) => item.value !== 'permissions' || can('member.viewPermissions')).map((item) => (
           <button key={item.value} role="tab" aria-selected={view === item.value} className={`tab${view === item.value ? ' on' : ''}`} onClick={() => setView(item.value)}>
             <Icon name={item.icon} size="sm" /> {item.label}
-            {item.value === 'kanban' ? <span className="cnt">{tasks.length}</span> : null}
+            {item.value === 'kanban' ? <span className="cnt">{tasks.filter((t) => t.status !== 'done').length}</span> : null}
+            {item.value === 'list' ? <span className="cnt">{backlog.length}</span> : null}
             {item.value === 'sprint' ? <span className="cnt">{sprints.length}</span> : null}
+            {item.value === 'members' ? <span className="cnt">{members.length}</span> : null}
           </button>
         ))}
       </div>
+
+      {view === 'overview' ? (
+        <ProjectOverview project={project} tasks={tasks} members={members} sprints={sprints} repository={repository}
+          onOpenTask={(id) => setOpenTaskId(id)} onGo={setView} canManage={canManage} />
+      ) : null}
+
+      {view === 'reports' ? (
+        <ProjectReports project={project} tasks={tasks} members={members} sprints={sprints} />
+      ) : null}
 
       {showSettings && canManage ? (
         <section className="card">
@@ -549,10 +646,10 @@ export default function ProjectPage({ params }) {
         </section>
       ) : null}
 
-      {showCreate ? (
-        <section className="card">
-          <div className="card-h"><div className="card-t"><Icon name="tasks" /> Tạo công việc mới</div></div>
-          <div className="card-b col g16">
+      <Drawer open={showCreate} title="Tạo công việc" subtitle={`${project.code} · ${project.name}${activeSprint ? '' : ' · công việc mới nằm trong Backlog'}`}
+        onClose={() => setShowCreate(false)} width={540}
+        footer={<><button className="btn" onClick={() => setShowCreate(false)}>Huỷ</button><button className="btn btn-p" disabled={busy} onClick={createTask}>{busy ? 'Đang tạo…' : 'Tạo công việc'}</button></>}>
+          <div className="col g16">
             <div className="fgrid">
               <div className="field full">
                 <label className="lbl" htmlFor="t-title">Tiêu đề<span className="req">*</span></label>
@@ -586,13 +683,8 @@ export default function ProjectPage({ params }) {
                 />
               </div>
             </div>
-            <div className="row g8">
-              <button className="btn btn-p" disabled={busy} onClick={createTask}>Tạo công việc</button>
-              <button className="btn" onClick={() => setShowCreate(false)}>Hủy</button>
-            </div>
           </div>
-        </section>
-      ) : null}
+      </Drawer>
 
       {view === 'kanban' || view === 'list' ? (
         <div className="fbar">
@@ -1195,12 +1287,14 @@ export default function ProjectPage({ params }) {
 
               <hr className="sep" />
 
+              <div ref={evidenceRef} tabIndex={-1} className="ev-anchor" aria-label="Minh chứng">
               <EvidencePanel
                 taskId={openTask.id}
                 canUpload={openTask.status !== 'done' && canUploadEvidence}
                 canDelete={canManage}
                 onChanged={load}
               />
+              </div>
 
               <hr className="sep" />
 

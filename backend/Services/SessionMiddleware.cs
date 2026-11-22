@@ -28,6 +28,7 @@ public class SessionMiddleware
 
             if (session?.User is { IsActive: true })
             {
+                var now = DateTimeOffset.UtcNow;
                 var claims = new List<Claim>
                 {
                     new(ClaimTypes.NameIdentifier, session.User.Id.ToString()),
@@ -36,7 +37,18 @@ public class SessionMiddleware
                 };
                 claims.Add(new Claim("session_id", session.Id.ToString()));
                 claims.Add(new Claim("csrf_hash", session.CsrfHash));
+                claims.Add(new Claim("system_role", session.User.SystemRole));
+                if (session.User.MustChangePassword) claims.Add(new Claim("must_change_password", "true"));
+                if (session.User.IsSystemAdmin && session.AdminElevatedUntil is { } until && until > now)
+                    claims.Add(new Claim("admin_elevated", "true"));
                 context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "session"));
+
+                // Cập nhật "hoạt động lần cuối" tối đa 5 phút/lần để không ghi DB ở mọi request.
+                if (session.LastSeenAt is null || now - session.LastSeenAt.Value > TimeSpan.FromMinutes(5))
+                {
+                    await db.Sessions.Where(s => s.Id == session.Id)
+                        .ExecuteUpdateAsync(u => u.SetProperty(s => s.LastSeenAt, now));
+                }
             }
         }
 
@@ -59,4 +71,11 @@ public static class SessionAccessor
     }
 
     public static string? CsrfHash(this ClaimsPrincipal user) => user.FindFirstValue("csrf_hash");
+
+    public static bool IsSystemAdmin(this ClaimsPrincipal user) => user.FindFirstValue("system_role") == "admin";
+
+    // Admin đã nhập lại mật khẩu và còn trong thời hạn chế độ quản trị.
+    public static bool IsAdminElevated(this ClaimsPrincipal user) => user.IsSystemAdmin() && user.FindFirstValue("admin_elevated") == "true";
+
+    public static bool MustChangePassword(this ClaimsPrincipal user) => user.FindFirstValue("must_change_password") == "true";
 }

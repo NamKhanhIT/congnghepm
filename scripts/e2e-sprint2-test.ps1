@@ -125,6 +125,10 @@ Check "member todo -> doing 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode
 # Thành viên KHÔNG được nghiệm thu (403 FORBIDDEN, không phải 409)
 $r = Api "GET" "/api/tasks/$($taskIds[0])"
 $t0 = Json $r
+# Tu Sprint 3: chuyen sang review can it nhat 1 minh chung (anh PNG 1x1).
+$png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+$r = Api "POST" "/api/tasks/$($taskIds[0])/attachments" @{ fileName="minh-chung.png"; contentType="image/png"; contentBase64=$png }
+Check "member upload evidence 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 $r = Api "POST" "/api/tasks/$($taskIds[0])/status" @{ status="review"; version=$t0.version }
 Check "member doing -> review 200" ($r.StatusCode -eq 200) "status=$($r.StatusCode) $($script:lastError)"
 

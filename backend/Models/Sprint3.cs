@@ -12,6 +12,10 @@ public class UserSettings
     public int ReminderStartBeforeMinutes { get; set; } = 240;
     public TimeOnly? QuietHoursStart { get; set; }
     public TimeOnly? QuietHoursEnd { get; set; }
+    // Sprint 4: nhắc gần hạn / quá hạn tự động cho người phụ trách.
+    public bool NotifyDueSoon { get; set; } = true;
+    public int DueSoonMinutes { get; set; } = 1440;
+    public bool NotifyOverdue { get; set; } = true;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

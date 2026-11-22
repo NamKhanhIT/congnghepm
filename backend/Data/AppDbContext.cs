@@ -28,6 +28,10 @@ public class AppDbContext : DbContext
     public DbSet<TaskReminder> TaskReminders => Set<TaskReminder>();
     public DbSet<ProjectInvitation> ProjectInvitations => Set<ProjectInvitation>();
     public DbSet<TaskAttachment> TaskAttachments => Set<TaskAttachment>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<SystemAnnouncement> SystemAnnouncements => Set<SystemAnnouncement>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<ReminderDelivery> ReminderDeliveries => Set<ReminderDelivery>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -65,7 +69,26 @@ public class AppDbContext : DbContext
             e.Property(x => x.ReminderStartBeforeMinutes).HasColumnName("reminder_start_before_minutes");
             e.Property(x => x.QuietHoursStart).HasColumnName("quiet_hours_start").HasColumnType("time");
             e.Property(x => x.QuietHoursEnd).HasColumnName("quiet_hours_end").HasColumnType("time");
+            e.Property(x => x.NotifyDueSoon).HasColumnName("notify_due_soon");
+            e.Property(x => x.DueSoonMinutes).HasColumnName("due_soon_minutes");
+            e.Property(x => x.NotifyOverdue).HasColumnName("notify_overdue");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        // ---- Sprint 4 (database/005_sprint4.sql) ----
+        b.Entity<ReminderDelivery>(e =>
+        {
+            e.ToTable("reminder_deliveries");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.TaskId).HasColumnName("task_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Kind).HasMaxLength(30).IsRequired();
+            e.Property(x => x.SlotKey).HasColumnName("slot_key").HasMaxLength(80).IsRequired();
+            e.Property(x => x.SentAt).HasColumnName("sent_at");
+            e.HasIndex(x => new { x.TaskId, x.UserId, x.Kind, x.SlotKey }).IsUnique()
+                .HasDatabaseName("ux_reminder_deliveries_slot");
+            e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<ProjectPermission>(e =>
@@ -170,6 +193,35 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.Task).WithMany(t => t.Attachments).HasForeignKey(x => x.TaskId);
             e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId);
             e.HasOne(x => x.UploadedByUser).WithMany().HasForeignKey(x => x.UploadedBy);
+        });
+
+        // ---- Quản trị hệ thống (database/004_admin.sql) ----
+        b.Entity<AuditLog>(e =>
+        {
+            e.ToTable("audit_logs");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ActorLabel).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Action).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Metadata).HasColumnType("jsonb");
+            e.HasIndex(x => x.OccurredAt).HasDatabaseName("ix_audit_time");
+            // Khai báo khoá ngoại actor_id → users để EF ghi user trước rồi mới ghi nhật ký
+            // (vd. khi đăng ký: bản ghi audit trỏ tới chính user vừa tạo trong cùng SaveChanges).
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<SystemAnnouncement>(e =>
+        {
+            e.ToTable("system_announcements");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Body).IsRequired();
+        });
+
+        b.Entity<SystemSetting>(e =>
+        {
+            e.ToTable("system_settings");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Value).HasColumnType("jsonb");
         });
 
         b.Entity<Session>(e =>

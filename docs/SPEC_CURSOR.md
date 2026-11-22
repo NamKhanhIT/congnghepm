@@ -41,7 +41,9 @@ backend/
   Migrations/             # Chỉ dùng sau khi thống nhất baseline schema
 database/
   001_init.sql            # Schema PostgreSQL ban đầu, nguồn chuẩn hiện tại
-SPEC_CURSOR.md            # Tài liệu này
+docs/
+  SPEC_CURSOR.md          # Tài liệu này
+  GIT_WORKFLOW.md         # Quy trình Git
 ```
 
 Không sửa trực tiếp project `E:/Jobs/ApplicationForWorkspaceUBND`. Có thể tham khảo thiết kế và cách xử lý task ở đó, nhưng chuyển từng chức năng phù hợp sang project mới và kiểm tra lại quyền, dữ liệu, hợp đồng. Không sao chép file cấu hình, cơ sở dữ liệu, tài khoản hoặc secrets.

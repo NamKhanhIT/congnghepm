@@ -43,7 +43,9 @@ public record MarkNotificationsReadRequest(IReadOnlyList<Guid>? Ids);
 
 public record TaskReminderDto(
     Guid TaskId, string TaskCode, string TaskTitle,
-    bool Enabled, int IntervalMinutes, DateTimeOffset? StartAt, DateTimeOffset? DueAt);
+    bool Enabled, int IntervalMinutes, DateTimeOffset? StartAt, DateTimeOffset? DueAt,
+    DateTimeOffset? NextAt = null, DateTimeOffset? LastSentAt = null,
+    bool AutoDueSoon = true, bool AutoOverdue = true, int DueSoonMinutes = 1440);
 
 public record SetTaskReminderRequest(
     bool Enabled, int IntervalMinutes, DateTimeOffset? StartAt, bool ClearStart = false);
@@ -66,7 +68,13 @@ public record InvitationLookupDto(
 
 public record TaskAttachmentDto(
     Guid Id, Guid TaskId, string FileName, string ContentType, int SizeBytes,
-    string Kind, string? Url, string Note, string? UploadedByName, DateTimeOffset CreatedAt);
+    string Kind, string? Url, string Note, string? UploadedByName, DateTimeOffset CreatedAt,
+    Guid? UploadedById = null, bool CanDelete = false);
+
+// Giới hạn tải tệp để frontend kiểm tra trước khi gửi.
+public record AttachmentPolicyDto(
+    long MaxFileBytes, int MaxFilesPerTask, long MaxBytesPerTask,
+    IReadOnlyList<string> AllowedExtensions, long AvatarMaxBytes, IReadOnlyList<string> AvatarExtensions);
 
 public record UploadAttachmentRequest(string FileName, string ContentType, string ContentBase64, string? Note);
 
@@ -81,12 +89,15 @@ public record UpdateProfileRequest(string? FullName, string? Phone, string? Avat
 public record UserSettingsDto(
     bool NotifyInApp, bool NotifyEmail, bool NotifyReminder,
     int DefaultReminderMinutes, int ReminderStartBeforeMinutes,
-    string? QuietHoursStart, string? QuietHoursEnd);
+    string? QuietHoursStart, string? QuietHoursEnd,
+    bool NotifyDueSoon, int DueSoonMinutes, bool NotifyOverdue);
 
+// Các trường Sprint 4 để nullable: client cũ không gửi thì giữ nguyên giá trị đang lưu.
 public record UpdateUserSettingsRequest(
     bool NotifyInApp, bool NotifyEmail, bool NotifyReminder,
     int DefaultReminderMinutes, int ReminderStartBeforeMinutes,
-    string? QuietHoursStart, string? QuietHoursEnd);
+    string? QuietHoursStart, string? QuietHoursEnd,
+    bool? NotifyDueSoon = null, int? DueSoonMinutes = null, bool? NotifyOverdue = null);
 
 // Chuyển dự án sang không gian làm việc khác.
 public record TransferProjectRequest(Guid WorkspaceId, string Code);
