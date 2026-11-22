@@ -187,7 +187,7 @@ export function ProjectOverview({ project, tasks, members, sprints, repository, 
           <section className="card">
             <div className="card-h">
               <div className="card-t"><Icon name="timer" /> {sprint ? sprint.name : 'Sprint hiện tại'}</div>
-              {sprint ? <span className="small muted">{vnDate(sprint.startDate, false)} – {vnDate(sprint.endDate, false)} · {sprintRemaining(sprint.endDate)}</span> : null}
+              {sprint ? <span className="small muted">{vnDate(sprint.startDate, false)} đến {vnDate(sprint.endDate, false)}, {sprintRemaining(sprint.endDate)}</span> : null}
             </div>
             {sprint ? (
               <div className="card-b sp-now">

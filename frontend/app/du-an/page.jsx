@@ -118,7 +118,7 @@ export default function ProjectsPage() {
 
   const createProject = async () => {
     if (!/^[A-Z][A-Z0-9]{1,9}$/.test(form.code.trim().toUpperCase())) {
-      return push('Mã dự án phải gồm 2–10 ký tự, bắt đầu bằng chữ in hoa.', 'warn');
+      return push('Mã dự án phải gồm 2 đến 10 ký tự, bắt đầu bằng chữ in hoa.', 'warn');
     }
     if (!form.name.trim()) return push('Tên dự án không được để trống.', 'warn');
     if (!workspaceId) return push('Chọn không gian làm việc trước khi tạo dự án.', 'warn');
@@ -160,11 +160,11 @@ export default function ProjectsPage() {
   }), { total: 0, done: 0, overdue: 0, mine: 0 });
 
   return (
-    <Shell crumbs={[{ label: 'Dự án' }]}>
+    <Shell crumbs={[{ label: 'Dự án' }]} createVariant="secondary">
       <div className="phead">
         <div>
           <h1 className="ptitle">Dự án</h1>
-          <p className="psub">{rows.length} dự án trong {workspaces.length} không gian · {totals.total} công việc, {totals.overdue} trễ hạn · {totals.mine} việc đang giao cho bạn.</p>
+          <p className="psub">{rows.length} dự án trong {workspaces.length} không gian, {totals.total} công việc, {totals.overdue} trễ hạn. {totals.mine} việc đang giao cho bạn.</p>
         </div>
         <div className="pact">
           <button className="btn" onClick={() => setMode('workspace')}><Icon name="building" size="sm" /> Tạo không gian</button>
@@ -188,7 +188,7 @@ export default function ProjectsPage() {
         {loadingData ? (
           <div className="card-b col g8">{[0, 1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 34 }} />)}</div>
         ) : rows.length === 0 ? (
-          <EmptyLine icon="folder" text={workspaces.length ? 'Chưa có dự án nào — tạo dự án đầu tiên cho không gian của bạn.' : 'Bạn chưa có không gian làm việc. Tạo không gian rồi thêm dự án để bắt đầu.'}
+          <EmptyLine icon="folder" text={workspaces.length ? 'Chưa có dự án nào. Tạo dự án đầu tiên cho không gian của bạn.' : 'Bạn chưa có không gian làm việc. Tạo không gian rồi thêm dự án để bắt đầu.'}
             action={<button className="btn btn-sm btn-p" onClick={() => setMode(workspaces.length ? 'project' : 'workspace')}>{workspaces.length ? 'Tạo dự án' : 'Tạo không gian'}</button>} />
         ) : filtered.length === 0 ? (
           <EmptyLine icon="search" text="Không có dự án nào khớp bộ lọc." />
@@ -275,7 +275,7 @@ export default function ProjectsPage() {
         <div className="field">
           <label className="lbl" htmlFor="f-code">Mã dự án<span className="req">*</span></label>
           <input id="f-code" className="input mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="DA" />
-          <div className="hint">2–10 ký tự in hoa hoặc số, bắt đầu bằng chữ. Mã là tiền tố của công việc, ví dụ <span className="mono">DA-12</span>.</div>
+          <div className="hint">2 đến 10 ký tự in hoa hoặc số, bắt đầu bằng chữ. Mã là tiền tố của công việc, ví dụ <span className="mono">DA-12</span>.</div>
         </div>
         <div className="field">
           <label className="lbl" htmlFor="f-desc">Mô tả</label>

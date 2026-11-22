@@ -59,7 +59,7 @@ export default function AnnouncementBar({ preview = null, mode = 'all' }) {
     return (
       <div className="annc-inline" role="status">
         <Icon name="info" size="sm" />
-        <span className="annc-inline-t" title={`${item.title} — ${item.body}`}>
+        <span className="annc-inline-t" title={`${item.title}: ${item.body}`}>
           {item.title}{item.body ? `. ${item.body}` : ''}
         </span>
         {item.dismissible && !preview ? (
@@ -75,7 +75,7 @@ export default function AnnouncementBar({ preview = null, mode = 'all' }) {
         <div key={item.id ?? 'preview'} className={`annc annc-${item.severity}`} role={item.severity === 'critical' ? 'alert' : 'status'}>
           <Icon name={ICON[item.severity] ?? 'info'} size="sm" />
           <span className="annc-k">{LABEL[item.severity] ?? 'Thông báo'}</span>
-          <span className="annc-t"><b>{item.title}</b> — {item.body}</span>
+          <span className="annc-t"><b>{item.title}</b>: {item.body}</span>
           {item.endsAt ? <span className="annc-w">đến {vnTime(item.endsAt)} {vnDate(item.endsAt, false)}</span> : null}
           {item.dismissible && !preview ? (
             <button type="button" className="annc-x" onClick={() => dismiss(item.id)} aria-label="Ẩn thông báo"><Icon name="x" size="sm" /></button>

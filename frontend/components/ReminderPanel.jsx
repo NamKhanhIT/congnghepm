@@ -6,6 +6,7 @@ import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { DateTimeField } from '../lib/date-fields.mjs';
 import { toVnLocalISO, fromVnLocalISO } from '../lib/vn-datetime.mjs';
+import { formatDateTime } from '../lib/constants.mjs';
 
 // Nhắc việc của công việc
 const INTERVALS = [
@@ -18,8 +19,7 @@ const INTERVALS = [
   { value: 1440, label: '1 ngày' },
 ];
 
-const vnTime = (value) =>
-  value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }) : '';
+const vnTime = (value) => formatDateTime(value);
 
 function beforeLabel(minutes) {
   if (minutes % 1440 === 0) return `${minutes / 1440} ngày`;
@@ -85,7 +85,7 @@ export default function ReminderPanel({ taskId, disabled }) {
           <input
             type="checkbox"
             checked={rule.enabled}
-            disabled={disabled || busy || (noDue && !rule.enabled)}
+            disabled={disabled || busy || ((noDue || overdue) && !rule.enabled)}
             onChange={(event) => save({ ...rule, enabled: event.target.checked })}
           />
           <span className="switch-t" aria-hidden="true" />
@@ -127,6 +127,8 @@ export default function ReminderPanel({ taskId, disabled }) {
         <p className="hint">
           {noDue
             ? 'Công việc chưa có hạn chót nên chưa thể nhắc (cần người có quyền đặt hạn chót trước).'
+            : overdue
+            ? 'Công việc đã quá hạn nên không nhắc theo chu kỳ nữa; nhắc quá hạn vẫn chạy tự động.'
             : 'Bật để nhận thông báo nhắc lại công việc này theo chu kỳ đã chọn cho đến hạn chót.'}
         </p>
       )}

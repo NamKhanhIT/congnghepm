@@ -26,7 +26,7 @@ export function SecretBox({ label = 'Mật khẩu tạm', value, onCopied }) {
   };
   return (
     <div className="secret">
-      <div className="small muted">{label} — chỉ hiện một lần, hãy gửi cho người dùng qua kênh riêng.</div>
+      <div className="small muted">{label}: chỉ hiện một lần, hãy gửi cho người dùng qua kênh riêng.</div>
       <div className="secret-v"><code>{value}</code><button type="button" className="btn btn-sm" onClick={copy}><Icon name="copy" size="sm" /> Sao chép</button></div>
       <div className="small muted">Người dùng phải đặt mật khẩu mới ở lần đăng nhập đầu tiên.</div>
     </div>

@@ -54,7 +54,7 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
             </div>
 
             {list.map((task) => {
-              const due = dueMeta(task.dueAt);
+              const due = dueMeta(task.dueAt, task.status);
               const priority = priorityMeta(task.priority);
               // Trạng thái có thể chuyển
               const targets = allowedTransitions(task.status, canManage);
@@ -89,8 +89,8 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
                   {targets.length > 0 ? (
                     <div className="moveto">
                       {targets.map((target) => (
-                        <button key={target} type="button" className="btn btn-xs" onClick={() => onStatusChange(task, target)}>
-                          {statusMeta(target).label}
+                        <button key={target} type="button" className="btn btn-xs" onClick={() => onStatusChange(task, target)} title={`Chuyển sang ${statusMeta(target).label}`}>
+                          {moveLabel(task.status, target)}
                         </button>
                       ))}
                     </div>
@@ -113,6 +113,16 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
       })}
     </div>
   );
+}
+
+// Nhãn hành động khi chuyển trạng thái
+function moveLabel(from, to) {
+  if (from === 'todo' && to === 'doing') return 'Bắt đầu';
+  if (to === 'review') return 'Gửi duyệt';
+  if (to === 'done') return 'Duyệt xong';
+  if (from === 'review' && to === 'doing') return 'Trả lại';
+  if (to === 'todo') return 'Về chưa làm';
+  return `Chuyển sang ${statusMeta(to).label}`;
 }
 
 function dotClass(column) {

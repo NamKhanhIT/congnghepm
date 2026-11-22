@@ -13,7 +13,7 @@ import { StatusPill } from '../../components/Bits.jsx';
 import { burndownSeries, SprintPulseChart } from '../../components/ProjectInsights.jsx';
 import { allowedTransitions, priorityMeta, statusMeta } from '../../lib/constants.mjs';
 import {
-  dueBucket, dueText, leadNumber, pct, pickNextTask, priorityRank, readPref, relativeTime,
+  daysUntil, dueBucket, dueText, leadNumber, pct, pickNextTask, priorityRank, readPref, relativeTime,
   sprintPace, sprintRemaining, vnDayLine, vnDayMonth, writePref,
 } from '../../lib/ui.mjs';
 
@@ -446,14 +446,25 @@ function SprintPulse({ focus, others, tasks, isLead, leadProject }) {
   const gap = Math.max(0, elapsedPct - donePct);
 
   let note = null;
-  if (total > 0) {
+  const overdueDays = -(daysUntil(focus.endDate) ?? 0);
+  if (overdueDays > 0) {
+    // Sprint quá ngày kết thúc
+    const left = total - done;
+    note = {
+      tone: 'slow',
+      icon: 'warn',
+      text: left > 0
+        ? `Sprint đã quá hạn ${overdueDays} ngày, còn ${left} việc chưa xong.`
+        : `Đã xong hết việc nhưng sprint quá hạn ${overdueDays} ngày${isLead ? ', hãy kết thúc sprint' : ''}.`,
+    };
+  } else if (total > 0) {
     if (pace.slow) {
       let text = `Chậm khoảng ${Math.max(0, pace.behind)} việc so với kế hoạch. Giữ nhịp hiện tại thì hết sprint còn ${pace.leftAtEnd} việc chưa xong.`;
       if (isLead && pace.leftAtEnd > 0) {
         const candidates = items.filter((t) => t.status === 'todo')
           .sort((a, b) => priorityRank(b.priority) - priorityRank(a.priority))
           .slice(0, Math.min(2, pace.leftAtEnd)).map((t) => t.code);
-        if (candidates.length) text = text.replace(/\.$/, '') + ` — cân nhắc chuyển ${candidates.join(', ')} sang sprint sau.`;
+        if (candidates.length) text += ` Cân nhắc chuyển ${candidates.join(', ')} sang sprint sau.`;
       }
       note = { tone: 'slow', icon: 'warn', text };
     } else {
@@ -466,7 +477,7 @@ function SprintPulse({ focus, others, tasks, isLead, leadProject }) {
       <div className="ov2-pulse-h">
         <div>
           <div className="ov2-pulse-t">{focus.name} của dự án {focus.projectCode}</div>
-          <div className="ov2-pulse-s">{vnDayMonth(focus.startDate)} – {vnDayMonth(focus.endDate)}, ngày thứ {pace.d} trên {pace.N}</div>
+          <div className="ov2-pulse-s">{vnDayMonth(focus.startDate)} đến {vnDayMonth(focus.endDate)}, ngày thứ {pace.d} trên {pace.N}</div>
         </div>
         <Link href={`/du-an/${focus.projectId}?tab=reports`} className="small">Báo cáo sprint</Link>
       </div>

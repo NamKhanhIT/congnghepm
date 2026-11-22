@@ -64,7 +64,7 @@ function Settings() {
       <section className="card">
         <div className="card-h"><div className="card-t"><Icon name="user-plus" /> Đăng ký tài khoản</div></div>
         <div className="card-b col g12">
-          <label className="check"><input type="checkbox" checked={form.allowSelfSignup} onChange={(e) => set('allowSelfSignup')(e.target.checked)} /> <span>Cho phép người dùng tự tạo tài khoản ở trang đăng nhập<br /><span className="small muted">Tắt để chuyển sang mô hình quản trị viên cấp tài khoản — tab “Tạo tài khoản” sẽ ẩn đi.</span></span></label>
+          <label className="check"><input type="checkbox" checked={form.allowSelfSignup} onChange={(e) => set('allowSelfSignup')(e.target.checked)} /> <span>Cho phép người dùng tự tạo tài khoản ở trang đăng nhập<br /><span className="small muted">Tắt để chuyển sang mô hình quản trị viên cấp tài khoản: tab “Tạo tài khoản” sẽ ẩn đi.</span></span></label>
           <div className="field">
             <label className="lbl" htmlFor="s-dom">Tên miền email được phép tự đăng ký</label>
             <input id="s-dom" className="input" value={form.allowedEmailDomains} onChange={(e) => set('allowedEmailDomains')(e.target.value)} placeholder="Ví dụ: cnpm.vn, sv.truong.edu.vn" />

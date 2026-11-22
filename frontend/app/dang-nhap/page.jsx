@@ -109,7 +109,7 @@ export default function LoginPage() {
   const isLogin = mode === 'login';
 
   return (
-    <div className="lg">
+    <div className="lgn">
       <MotionLayer />
       <section className="lg-left">
         <header className="lg-head">
@@ -183,7 +183,7 @@ export default function LoginPage() {
               {errors.password ? <span className="lg-err" id="lg-pass-err">{errors.password}</span> : null}
               {forgotOpen && isLogin ? (
                 <div className="lg-note" role="note">
-                  Hệ thống chưa gửi email đặt lại mật khẩu. {config.supportContact} — quản trị viên sẽ cấp mật khẩu tạm,
+                  Hệ thống chưa gửi email đặt lại mật khẩu. {config.supportContact}: quản trị viên sẽ cấp mật khẩu tạm,
                   bạn đặt mật khẩu mới ở lần đăng nhập tiếp theo.
                 </div>
               ) : null}

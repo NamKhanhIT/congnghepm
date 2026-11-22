@@ -14,7 +14,7 @@ const LEVEL_ICON = { info: 'info', warning: 'warn', danger: 'shield-warn' };
 
 export default function AdminOverviewPage() {
   return (
-    <AdminShell title="Tổng quan hệ thống" subtitle="Tài khoản, dữ liệu và tình trạng vận hành — chỉ số liệu, không chứa nội dung công việc của dự án."
+    <AdminShell title="Tổng quan hệ thống" subtitle="Tài khoản, dữ liệu và tình trạng vận hành. Chỉ có số liệu, không chứa nội dung công việc của dự án."
       actions={<Link className="btn btn-p" href="/quan-tri/tai-khoan?new=1"><Icon name="user-plus" size="sm" /> Cấp tài khoản</Link>}>
       <Overview />
     </AdminShell>
@@ -37,8 +37,8 @@ function Overview() {
   return (
     <div className="col g16">
       <div className="kpis kpis-4">
-        <Link href="/quan-tri/tai-khoan" className="kpi"><span className="kpi-l">Tài khoản</span><span className="kpi-v num"><CountUp value={u.total} /></span><span className="kpi-s">{u.active} hoạt động · {u.locked} đã khoá · {u.newThisWeek} mới tuần này</span></Link>
-        <Link href="/quan-tri/nhat-ky?action=auth.login" className="kpi"><span className="kpi-l">Đăng nhập 7 ngày</span><span className="kpi-v num"><CountUp value={data.logins7d} /></span><span className="kpi-s">{data.activeSessions} phiên đang mở · {data.failedLogins7d} lần thất bại</span></Link>
+        <Link href="/quan-tri/tai-khoan" className="kpi"><span className="kpi-l">Tài khoản</span><span className="kpi-v num"><CountUp value={u.total} /></span><span className="kpi-s">{u.active} hoạt động, {u.locked} đã khoá, {u.newThisWeek} mới tuần này</span></Link>
+        <Link href="/quan-tri/nhat-ky?action=auth.login" className="kpi"><span className="kpi-l">Đăng nhập 7 ngày</span><span className="kpi-v num"><CountUp value={data.logins7d} /></span><span className="kpi-s">{data.activeSessions} phiên đang mở, {data.failedLogins7d} lần thất bại</span></Link>
         <Link href="/quan-tri/khong-gian" className="kpi"><span className="kpi-l">Không gian / dự án</span><span className="kpi-v num">{c.workspaces} / {c.projects}</span><span className="kpi-s">{c.activeSprints} sprint đang chạy</span></Link>
         <Link href="/quan-tri/he-thong" className="kpi"><span className="kpi-l">Tệp minh chứng</span><span className="kpi-v num">{formatBytes(c.storageBytes)}</span><span className="kpi-s">{c.attachments} tệp đã tải lên</span></Link>
       </div>
@@ -72,7 +72,7 @@ function Overview() {
           </div>
 
           <section className="card">
-            <div className="card-h"><div className="card-t"><Icon name="check-c" /> Công việc hoàn thành mỗi tuần (toàn hệ thống)</div><span className="small muted">{c.tasks} việc · {c.openTasks} đang mở · {c.overdueTasks} trễ</span></div>
+            <div className="card-h"><div className="card-t"><Icon name="check-c" /> Công việc hoàn thành mỗi tuần (toàn hệ thống)</div><span className="small muted">{c.tasks} việc, {c.openTasks} đang mở, {c.overdueTasks} trễ</span></div>
             <div className="card-b"><MiniBars data={data.weeks} valueKey="tasksDone" /></div>
           </section>
         </div>

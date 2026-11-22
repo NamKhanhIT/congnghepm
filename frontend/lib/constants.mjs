@@ -68,7 +68,8 @@ export function formatDateTime(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('vi-VN', {
+  // Ghép tay dạng dd/MM/yyyy HH:mm cho mọi trình duyệt
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
@@ -76,7 +77,8 @@ export function formatDateTime(value) {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-  }).format(date);
+  }).formatToParts(date).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
 export function formatDate(value) {
@@ -91,7 +93,9 @@ export function formatDate(value) {
   }).format(date);
 }
 
-export function dueMeta(value) {
+export function dueMeta(value, status) {
+  // Việc đã xong không tính trễ hạn
+  if (status === 'done') return { cls: 'due neu', text: value ? formatDate(value) : 'Chưa có hạn', icon: 'calendar' };
   if (!value) return { cls: 'due neu', text: 'Chưa có hạn', icon: 'clock' };
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return { cls: 'due neu', text: 'Chưa có hạn', icon: 'clock' };

@@ -197,7 +197,7 @@ function CreateUser({ open, onClose, onCreated }) {
           </div>
           <div className="fgrid">
             <div className="field"><label className="lbl" htmlFor="cu-ws">Thêm vào không gian</label>
-              <select id="cu-ws" className="select" value={form.workspaceId} onChange={set('workspaceId')}><option value="">— Không thêm —</option>{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+              <select id="cu-ws" className="select" value={form.workspaceId} onChange={set('workspaceId')}><option value="">Không thêm</option>{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
             </div>
             <div className="field"><label className="lbl" htmlFor="cu-wsr">Vai trò trong không gian</label>
               <select id="cu-wsr" className="select" value={form.workspaceRole} onChange={set('workspaceRole')} disabled={!form.workspaceId}><option value="member">Thành viên</option><option value="owner">Chủ không gian</option></select>
@@ -339,7 +339,7 @@ function UserDetail({ id, onClose, onChanged }) {
                     <dt>Điện thoại</dt><dd>{u.phone || '—'}</dd>
                     <dt>Ngày tạo</dt><dd>{formatDateTime(u.createdAt)}</dd>
                     <dt>Đăng nhập cuối</dt><dd>{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Chưa đăng nhập'}</dd>
-                    <dt>Dữ liệu</dt><dd>{detail.content.tasksCreated} việc đã tạo · {detail.content.tasksAssigned} việc đang giữ · {detail.content.attachments} tệp</dd>
+                    <dt>Dữ liệu</dt><dd>{detail.content.tasksCreated} việc đã tạo, {detail.content.tasksAssigned} việc đang giữ, {detail.content.attachments} tệp</dd>
                   </dl>
                   <div><button className="btn btn-sm" onClick={() => setEdit({ fullName: u.fullName, phone: u.phone ?? '' })}><Icon name="edit" size="sm" /> Sửa thông tin</button></div>
                 </>
@@ -442,7 +442,7 @@ function ImportUsers({ open, onClose, onDone }) {
       footer={result
         ? <><button className="btn" onClick={downloadResult}><Icon name="download" size="sm" /> Tải kết quả (kèm mật khẩu tạm)</button><button className="btn btn-p" onClick={onClose}>Xong</button></>
         : <><button className="btn" disabled={busy || !csv.trim()} onClick={() => check(true)}>Kiểm tra</button><button className="btn btn-p" disabled={busy || !preview || preview.valid === 0} onClick={() => check(false)}>Tạo {preview?.valid ?? 0} tài khoản</button></>}>
-      {result ? <div className="banner banner-o"><Icon name="check-c" /> Đã tạo {result.created} tài khoản. Tải tệp kết quả ngay — mật khẩu tạm không được lưu lại.</div> : (
+      {result ? <div className="banner banner-o"><Icon name="check-c" /> Đã tạo {result.created} tài khoản. Tải tệp kết quả ngay: mật khẩu tạm không được lưu lại.</div> : (
         <>
           <div className="row g8 wrap">
             <button type="button" className="btn btn-sm" onClick={downloadTemplate}><Icon name="file-csv" size="sm" /> Tải tệp mẫu</button>

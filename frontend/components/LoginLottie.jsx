@@ -75,7 +75,7 @@ export default function LoginLottie() {
 function StaticBoard() {
   const cols = [80, 210, 340];
   return (
-    <svg className="lg-lottie-host" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid meet">
+    <svg className="lg-lottie-host" aria-hidden="true" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid meet">
       <rect x="30" y="31" width="360" height="6" rx="3" fill="#E3E8EE" />
       <rect x="30" y="31" width="245" height="6" rx="3" fill="#C93C12" />
       {cols.map((x, i) => (

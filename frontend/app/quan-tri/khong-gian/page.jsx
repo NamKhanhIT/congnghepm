@@ -105,7 +105,7 @@ function WorkspaceDetail({ id, onClose, onChanged }) {
                 <thead><tr><th>Mã</th><th>Dự án</th><th>Trưởng dự án</th><th className="ta-r">TV</th><th className="ta-r">Việc mở/tổng</th><th>Sprint</th><th className="ta-r">Tệp</th></tr></thead>
                 <tbody>{data.projects.map((p) => (
                   <tr key={p.id}><td><span className="tagp">{p.code}</span></td><td>{p.name}</td><td className="small">{p.managers.join(', ') || '—'}</td><td className="ta-r num">{p.memberCount}</td>
-                    <td className="ta-r num">{p.openTasks}/{p.taskCount}{p.overdueTasks ? <span className="t-bad"> · {p.overdueTasks} trễ</span> : null}</td><td className="small">{p.activeSprint ?? <span className="muted">—</span>}</td><td className="ta-r small">{formatBytes(p.storageBytes)}</td></tr>
+                    <td className="ta-r num">{p.openTasks}/{p.taskCount}{p.overdueTasks ? <span className="t-bad">, {p.overdueTasks} trễ</span> : null}</td><td className="small">{p.activeSprint ?? <span className="muted">Chưa có sprint chạy</span>}</td><td className="ta-r small">{formatBytes(p.storageBytes)}</td></tr>
                 ))}</tbody>
               </table>
             )}
@@ -120,7 +120,7 @@ function WorkspaceDetail({ id, onClose, onChanged }) {
               <p className="small muted">Dùng khi chủ không gian đã rời nhóm hoặc bị khoá. Người nhận phải là thành viên của không gian; các chủ hiện tại trở thành thành viên. Thao tác được ghi nhật ký.</p>
               <div className="row g8">
                 <select className="select" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Người nhận quyền chủ" style={{ maxWidth: 320 }}>
-                  <option value="">— Chọn thành viên —</option>
+                  <option value="">Chọn thành viên</option>
                   {data.members.filter((m) => m.role !== 'owner' && m.isActive).map((m) => <option key={m.userId} value={m.userId}>{m.fullName} · {m.email}</option>)}
                 </select>
                 <button className="btn" disabled={!target} onClick={() => setConfirm(true)}>Chuyển quyền chủ</button>

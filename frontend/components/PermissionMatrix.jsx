@@ -201,7 +201,7 @@ export default function PermissionMatrix({ projectId, canManage, onChanged }) {
                                 className={`pmx-box${granted ? ' on' : ''}${locked ? ' lock' : ''}`}
                                 disabled={!canManage || locked || busy}
                                 aria-pressed={granted}
-                                title={`${definition.label} — ${row.fullName}${locked ? ' (luôn được cấp)' : ''}`}
+                                title={`${definition.label}: ${row.fullName}${locked ? ' (luôn được cấp)' : ''}`}
                                 onClick={() => toggle(row, definition)}
                               >
                                 {granted ? <Icon name="check" size="sm" /> : null}

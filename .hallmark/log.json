@@ -1,0 +1,13 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "polish",
+  "scope": "app",
+  "prompt": "quản lý dự án theo Scrum cho nhóm sinh viên: tổng quan, dự án, kanban, sprint, tài khoản",
+  "waived": [
+   "56",
+   "63"
+  ],
+  "date": "2026-11-22"
+ }
+]

@@ -1,13 +1,13 @@
 /* Các màn hình */
 
 /* Đăng nhập */
-.lg{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px;padding:8px;background:var(--bg);
+.lgn{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px;padding:8px;background:var(--bg);
   color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.6;-webkit-font-smoothing:antialiased;
   font-optical-sizing:auto;font-kerning:normal}
-.lg *{box-sizing:border-box}
-.lg button{font:inherit;cursor:pointer}
-.lg a{color:inherit;text-decoration:none}
-.lg :focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+.lgn *{box-sizing:border-box}
+.lgn button{font:inherit;cursor:pointer}
+.lgn a{color:inherit;text-decoration:none}
+.lgn :focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
 .lg-single{grid-template-columns:minmax(0,1fr)}
 .lg-left{display:flex;flex-direction:column;padding:16px 24px 14px;min-width:0}
 .lg-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -50,7 +50,7 @@
 .lg-note{font-size:13px;color:var(--ink-2);background:var(--surface-3);border-radius:var(--r);padding:9px 11px;line-height:1.5}
 .lg-submit{height:44px;margin-top:6px;border:1px solid var(--primary);border-radius:10px;background:var(--primary);color:#fff;font-weight:600;font-size:14.5px}
 .lg-submit:hover{background:var(--primary-h);border-color:var(--primary-h)}
-.lg-submit:disabled{opacity:.7;cursor:progress}
+.lg-submit:disabled{background:var(--line-strong);border-color:var(--line-strong);color:var(--ink-2);cursor:progress}
 .lg-switch{margin:20px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)}
 .lg-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3)}
 
@@ -81,7 +81,7 @@
 .lg-tasks li .mono{color:var(--ink-3);font-size:11.5px}
 .d-doing{background:var(--st-doing)}.d-review{background:#D49A2A}.d-done{background:var(--ok)}
 @media (max-width:959px){
-  .lg{grid-template-columns:minmax(0,1fr);padding:0}
+  .lgn{grid-template-columns:minmax(0,1fr);padding:0}
   .lg-right{display:none}
   .lg-left{padding:16px 18px}
   .lg-form-wrap{padding:28px 0}
@@ -141,7 +141,7 @@ a.kpi,.app a.kpi{color:inherit;text-decoration:none}
 /* Việc của tôi */
 .mt-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
 .mt-layout.with-detail{grid-template-columns:minmax(0,1fr) 360px}
-.mt-row{grid-template-columns:72px minmax(0,1fr) 52px 20px 104px 112px 228px;cursor:pointer}
+.mt-row{grid-template-columns:72px minmax(0,1fr) 52px 20px 104px 112px max-content;column-gap:12px;cursor:pointer}
 .trow>.stp{justify-self:start}
 /* Cột phụ co theo nội dung */
 .att-trow{grid-template-columns:64px minmax(120px,1fr) auto minmax(0,120px) auto}
@@ -483,3 +483,6 @@ dl.kv dt{color:var(--ink-3)}dl.kv dd{margin:0;min-width:0}
   .ov2-prow>.ov2-prog{grid-column:1/3;grid-row:2}
   .ov2-prow>.lateq{grid-column:3;grid-row:2;text-align:right}
 }
+
+/* Hallmark polish: chặn tràn ngang */
+html,body{overflow-x:clip}

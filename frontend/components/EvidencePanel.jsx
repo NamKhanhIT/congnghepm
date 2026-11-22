@@ -180,7 +180,7 @@ export default function EvidencePanel({ taskId, canUpload, canDelete, onChanged 
             <li key={`${item.name}-${index}`} className={`ev-q ev-q-${item.state}`}>
               <Icon name={item.state === 'done' ? 'check' : item.state === 'error' ? 'alert' : 'refresh'} size="sm" />
               <span className="ell">{item.name}</span>
-              {item.message ? <span className="small">— {item.message}</span> : null}
+              {item.message ? <span className="small">{item.message}</span> : null}
             </li>
           ))}
         </ul>

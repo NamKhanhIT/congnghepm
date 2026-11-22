@@ -157,7 +157,7 @@ export default function WorkspacePage({ params }) {
   };
 
   const createProject = async () => {
-    if (!/^[A-Z][A-Z0-9]{1,9}$/.test(form.code.trim().toUpperCase())) return push('Mã dự án phải gồm 2–10 ký tự, bắt đầu bằng chữ in hoa.', 'warn');
+    if (!/^[A-Z][A-Z0-9]{1,9}$/.test(form.code.trim().toUpperCase())) return push('Mã dự án phải gồm 2 đến 10 ký tự, bắt đầu bằng chữ in hoa.', 'warn');
     if (!form.name.trim()) return push('Tên dự án không được để trống.', 'warn');
     setBusy(true);
     try {
@@ -175,7 +175,7 @@ export default function WorkspacePage({ params }) {
   };
 
   return (
-    <Shell crumbs={[{ label: 'Không gian', href: '/du-an' }, { label: workspace?.name ?? 'Không gian làm việc' }]}>
+    <Shell crumbs={[{ label: 'Không gian', href: '/du-an' }, { label: workspace?.name ?? 'Không gian làm việc' }]} createVariant="secondary">
       <div className="phead">
         <div>
           <div className="row g8"><span className={`badge ${isOwner ? 'b-acc' : 'b-neu'}`}>{isOwner ? 'Chủ không gian' : 'Thành viên'}</span></div>
@@ -219,8 +219,8 @@ export default function WorkspacePage({ params }) {
                       <tr key={project.id} className="click" onClick={() => router.push(`/du-an/${project.id}`)}>
                         <td><span className="tagp">{project.code}</span></td>
                         <td><Link href={`/du-an/${project.id}`} className="strong" onClick={(e) => e.stopPropagation()}>{project.name}</Link><div className="small muted ell" style={{ maxWidth: 380 }}>{project.description || 'Chưa có mô tả.'}</div></td>
-                        <td className="small">{sprint ? <>{sprint.name} · <span className="muted">{sprintRemaining(sprint.endDate)}</span></> : <span className="muted">—</span>}</td>
-                        <td>{st ? <ProgressBar value={st.doneTasks} total={st.totalTasks} /> : <span className="small muted">—</span>}</td>
+                        <td className="small">{sprint ? <>{sprint.name}, <span className="muted">{sprintRemaining(sprint.endDate)}</span></> : <span className="muted">Chưa có sprint chạy</span>}</td>
+                        <td>{st ? <ProgressBar value={st.doneTasks} total={st.totalTasks} /> : <span className="small muted">Chưa có số liệu</span>}</td>
                         <td className={`ta-r num${st?.overdueTasks ? ' t-bad strong' : ' muted'}`}>{st ? st.overdueTasks : '—'}</td>
                         <td><span className={`badge ${project.role === 'manager' ? 'b-acc' : 'b-neu'}`}>{project.role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}</span></td>
                       </tr>
@@ -282,10 +282,10 @@ export default function WorkspacePage({ params }) {
         </section>
       ) : null}
 
-      <Drawer open={createOpen} title="Tạo dự án" subtitle={`Trong không gian “${workspace?.name ?? ''}” — bạn sẽ là trưởng dự án.`} onClose={() => setCreateOpen(false)}
+      <Drawer open={createOpen} title="Tạo dự án" subtitle={`Trong không gian “${workspace?.name ?? ''}”, bạn sẽ là trưởng dự án.`} onClose={() => setCreateOpen(false)}
         footer={<><button className="btn" onClick={() => setCreateOpen(false)}>Huỷ</button><button className="btn btn-p" disabled={busy} onClick={createProject}>{busy ? 'Đang tạo…' : 'Tạo dự án'}</button></>}>
         <div className="field"><label className="lbl" htmlFor="wp-name">Tên dự án<span className="req">*</span></label><input id="wp-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-        <div className="field"><label className="lbl" htmlFor="wp-code">Mã dự án<span className="req">*</span></label><input id="wp-code" className="input mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="DA" /><span className="hint">2–10 ký tự in hoa hoặc số, ví dụ <span className="mono">DA</span> → công việc <span className="mono">DA-12</span>.</span></div>
+        <div className="field"><label className="lbl" htmlFor="wp-code">Mã dự án<span className="req">*</span></label><input id="wp-code" className="input mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="DA" /><span className="hint">2 đến 10 ký tự in hoa hoặc số, ví dụ <span className="mono">DA</span> → công việc <span className="mono">DA-12</span>.</span></div>
         <div className="field"><label className="lbl" htmlFor="wp-desc">Mô tả</label><textarea id="wp-desc" className="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
       </Drawer>
 

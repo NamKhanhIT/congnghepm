@@ -90,6 +90,14 @@ export default function ProjectPage({ params }) {
   const [assignTaskId, setAssignTaskId] = useState('');
   const [showInvite, setShowInvite] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const settingsRef = useRef(null);
+
+  // Cuộn tới khung cài đặt khi mở
+  useEffect(() => {
+    if (!showSettings || !settingsRef.current) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    settingsRef.current.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  }, [showSettings]);
   const [editProject, setEditProject] = useState(null);
   const [deleteCode, setDeleteCode] = useState('');
   const [transfer, setTransfer] = useState(null);
@@ -445,7 +453,7 @@ export default function ProjectPage({ params }) {
 
   if (sessionLoading || loadingData || !project) {
     return (
-      <Shell crumbs={[{ label: 'Dự án' }]}>
+      <Shell crumbs={[{ label: 'Dự án' }]} createVariant="secondary">
         <div className="col g16" aria-busy="true">
           <div className="skel" style={{ height: 30, width: 300 }} />
           <div className="card"><div className="card-b col g12"><div className="skel" /><div className="skel" style={{ width: '80%' }} /></div></div>
@@ -464,7 +472,7 @@ export default function ProjectPage({ params }) {
       { label: 'Dự án', href: '/du-an' },
       ...(workspaces.find((ws) => ws.id === project.workspaceId) ? [{ label: workspaces.find((ws) => ws.id === project.workspaceId).name, href: `/khong-gian/${project.workspaceId}` }] : []),
       { label: project.name },
-    ]}>
+    ]} createVariant="secondary">
       <div className="pj-head">
         <div className="pj-title">
           <div className="row g8 wrap">
@@ -515,8 +523,8 @@ export default function ProjectPage({ params }) {
         {VIEWS.filter((item) => item.value !== 'permissions' || can('member.viewPermissions')).map((item) => (
           <button key={item.value} role="tab" aria-selected={view === item.value} className={`tab${view === item.value ? ' on' : ''}`} onClick={() => setView(item.value)}>
             <Icon name={item.icon} size="sm" /> {item.label}
-            {item.value === 'kanban' ? <span className="cnt">{tasks.filter((t) => t.status !== 'done').length}</span> : null}
-            {item.value === 'list' ? <span className="cnt">{backlog.length}</span> : null}
+            {item.value === 'kanban' ? <span className="cnt" title="Việc chưa xong">{tasks.filter((t) => t.status !== 'done').length}</span> : null}
+            {item.value === 'list' ? <span className="cnt" title="Việc chưa vào sprint">{backlog.length}</span> : null}
             {item.value === 'sprint' ? <span className="cnt">{sprints.length}</span> : null}
             {item.value === 'members' ? <span className="cnt">{members.length}</span> : null}
           </button>
@@ -533,7 +541,7 @@ export default function ProjectPage({ params }) {
       ) : null}
 
       {showSettings && canManage ? (
-        <section className="card">
+        <section className="card" ref={settingsRef}>
           <div className="card-h"><div className="card-t"><Icon name="settings" /> Tuỳ biến dự án</div></div>
           <div className="card-b col g16">
             <div className="fgrid">
@@ -598,7 +606,7 @@ export default function ProjectPage({ params }) {
                     code: transfer?.code ?? project.code,
                   })}
                 >
-                  <option value="">— Chọn không gian —</option>
+                  <option value="">Chọn không gian</option>
                   {workspaces
                     .filter((ws) => ws.id !== project.workspaceId)
                     .map((ws) => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
@@ -772,12 +780,12 @@ export default function ProjectPage({ params }) {
                   {filteredTasks.map((task) => {
                     const meta = statusMeta(task.status);
                     const priority = priorityMeta(task.priority);
-                    const due = dueMeta(task.dueAt);
+                    const due = dueMeta(task.dueAt, task.status);
                     return (
                       <tr key={task.id}>
                         <td className="nw"><span className="mono">{task.code}</span></td>
                         <td className="main">
-                          <button type="button" className="btn btn-sm btn-g" style={{ padding: 0 }} onClick={() => setOpenTaskId(task.id)}>
+                          <button type="button" className="btn btn-sm btn-g" style={{ padding: 0, justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
                             <span className="strong ell">{task.title}</span>
                           </button>
                           <div className="sub clamp2">{task.description || 'Chưa có mô tả.'}</div>
@@ -873,7 +881,7 @@ export default function ProjectPage({ params }) {
               const sprintTasks = tasks.filter((task) => task.sprintId === sprint.id);
               const doneCount = sprintTasks.filter((task) => task.status === 'done').length;
               const openCount = sprintTasks.length - doneCount;
-              const overdueCount = sprintTasks.filter((task) => task.status !== 'done' && dueMeta(task.dueAt).cls.includes('bad')).length;
+              const overdueCount = sprintTasks.filter((task) => task.status !== 'done' && dueMeta(task.dueAt, task.status).cls.includes('bad')).length;
               const pct = sprintTasks.length > 0 ? Math.round((doneCount / sprintTasks.length) * 100) : 0;
               const statusClass = sprint.status === 'active' ? 'is-active' : sprint.status === 'completed' ? 'is-completed' : 'is-planned';
 
@@ -917,11 +925,11 @@ export default function ProjectPage({ params }) {
                       <div className="slist">
                         {sprintTasks.map((task) => {
                           const meta = statusMeta(task.status);
-                          const due = dueMeta(task.dueAt);
+                          const due = dueMeta(task.dueAt, task.status);
                           return (
                             <div key={task.id} className={`slist-i${task.status === 'done' ? ' done' : ''}`}>
                               <span className="code">{task.code}</span>
-                              <button type="button" className="btn btn-sm btn-g ttl" style={{ padding: 0, textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
+                              <button type="button" className="btn btn-sm btn-g ttl" style={{ padding: 0, justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
                                 {task.title}
                               </button>
                               <div className="row g8">
@@ -941,7 +949,7 @@ export default function ProjectPage({ params }) {
 
           <section className="card">
             <div className="card-h">
-              <div className="card-t"><Icon name="inbox" /> Backlog — công việc chưa chọn vào sprint</div>
+              <div className="card-t"><Icon name="inbox" /> Backlog: công việc chưa chọn vào sprint</div>
               <span className="badge b-neu">{backlog.length} việc</span>
             </div>
             <div className="card-b">
@@ -954,7 +962,7 @@ export default function ProjectPage({ params }) {
                   {backlog.map((task) => (
                     <div key={task.id} className="slist-i">
                       <span className="code">{task.code}</span>
-                      <button type="button" className="btn btn-sm btn-g ttl" style={{ padding: 0, textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
+                      <button type="button" className="btn btn-sm btn-g ttl" style={{ padding: 0, justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
                         {task.title}
                       </button>
                       <div className="row g8">
@@ -966,7 +974,7 @@ export default function ProjectPage({ params }) {
                             aria-label={`Gán ${task.code} vào sprint`}
                             onChange={(e) => { if (e.target.value) assignSprint(task, e.target.value); }}
                           >
-                            <option value="">— Chọn sprint —</option>
+                            <option value="">Chọn sprint</option>
                             {sprints.map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
                           </select>
                         ) : (
@@ -987,9 +995,9 @@ export default function ProjectPage({ params }) {
                 <div className="field">
                   <label className="lbl" htmlFor="s-task">Công việc</label>
                   <select id="s-task" className="select" value={assignTaskId} onChange={(e) => setAssignTaskId(e.target.value)}>
-                    <option value="">— Chọn công việc —</option>
+                    <option value="">Chọn công việc</option>
                     {tasks.filter((task) => task.status !== 'done').map((task) => (
-                      <option key={task.id} value={task.id}>{task.code} — {task.title}</option>
+                      <option key={task.id} value={task.id}>{task.code}: {task.title}</option>
                     ))}
                   </select>
                 </div>
@@ -1005,7 +1013,7 @@ export default function ProjectPage({ params }) {
                       if (task) assignSprint(task, e.target.value);
                     }}
                   >
-                    <option value="">— Chưa có sprint —</option>
+                    <option value="">Chưa có sprint</option>
                     {sprints.map((sprint) => (
                       <option key={sprint.id} value={sprint.id}>{sprint.name}</option>
                     ))}
@@ -1138,8 +1146,8 @@ export default function ProjectPage({ params }) {
                               if (event.target.value) linkCommit(event.target.value, commit.id);
                             }}
                           >
-                            <option value="">— Chọn công việc —</option>
-                            {tasks.map((task) => <option key={task.id} value={task.id}>{task.code} — {task.title}</option>)}
+                            <option value="">Chọn công việc</option>
+                            {tasks.map((task) => <option key={task.id} value={task.id}>{task.code}: {task.title}</option>)}
                           </select>
                         )}
                       </div>
@@ -1165,7 +1173,7 @@ export default function ProjectPage({ params }) {
         <div className="ov" onClick={() => setOpenTaskId(null)}>
           <aside className="drawer" role="dialog" aria-modal="true" aria-label="Chi tiết công việc" onClick={(event) => event.stopPropagation()}>
             <div className="drawer-h">
-              <div className="drawer-t">{openTask.code} — {openTask.title}</div>
+              <div className="drawer-t"><span className="mono">{openTask.code}</span> {openTask.title}</div>
               <button className="btn btn-ic btn-g btn-sm" onClick={() => setOpenTaskId(null)} aria-label="Đóng">
                 <Icon name="x" size="sm" />
               </button>

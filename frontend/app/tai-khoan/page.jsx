@@ -9,6 +9,7 @@ import { useSession } from '../../components/SessionProvider.jsx';
 import { useToast } from '../../components/ToastProvider.jsx';
 import { avatarClass, formatDateTime, initials } from '../../lib/constants.mjs';
 import SecurityPanel from '../../components/SecurityPanel.jsx';
+import { TimeField } from '../../lib/date-fields.mjs';
 import { checkFile, DEFAULT_POLICY, fileToBase64, humanSize, loadFilePolicy } from '../../lib/files.mjs';
 
 const DUE_SOON_OPTIONS = [
@@ -393,7 +394,7 @@ export default function ProfilePage() {
               <label className="toggle-row">
                 <input
                   type="checkbox"
-                  checked={settings.notifyEmail}
+                  checked={false}
                   disabled
                   onChange={(event) => setSettings({ ...settings, notifyEmail: event.target.checked })}
                 />
@@ -429,7 +430,7 @@ export default function ProfilePage() {
               </label>
 
               {settings.notifyReminder && settings.notifyDueSoon ? (
-                <div className="field">
+                <div className="field" style={{ marginLeft: 28 }}>
                   <label className="lbl" htmlFor="st-due-soon">Nhắc gần hạn</label>
                   <select
                     id="st-due-soon"
@@ -492,20 +493,16 @@ export default function ProfilePage() {
               <div className="fgrid">
                 <div className="field">
                   <label className="lbl" htmlFor="st-qs">Giờ im lặng bắt đầu</label>
-                  <input
+                  <TimeField
                     id="st-qs"
-                    className="input"
-                    type="time"
                     value={settings.quietHoursStart ?? ''}
                     onChange={(event) => setSettings({ ...settings, quietHoursStart: event.target.value })}
                   />
                 </div>
                 <div className="field">
                   <label className="lbl" htmlFor="st-qe">Giờ im lặng kết thúc</label>
-                  <input
+                  <TimeField
                     id="st-qe"
-                    className="input"
-                    type="time"
                     value={settings.quietHoursEnd ?? ''}
                     onChange={(event) => setSettings({ ...settings, quietHoursEnd: event.target.value })}
                   />
