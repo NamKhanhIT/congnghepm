@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { PROJECT_ROLES, formatDateTime } from '../lib/constants.mjs';
@@ -86,12 +86,12 @@ export default function InviteMemberModal({ projectId, onClose, onSent }) {
 }
 
 // Lời mời đang chờ
-export function InvitationList({ projectId, onChanged }) {
+export function InvitationList({ projectId, onChanged, reloadKey = 0 }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const data = await api.get(`/projects/${projectId}/invitations`);
@@ -102,7 +102,12 @@ export function InvitationList({ projectId, onChanged }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [projectId]);
+
+  // Tải lời mời khi mở và khi vừa gửi lời mời mới
+  useEffect(() => {
+    load();
+  }, [load, reloadKey]);
 
   const revoke = async (row) => {
     try {
@@ -114,7 +119,16 @@ export function InvitationList({ projectId, onChanged }) {
     }
   };
 
-  if (loading) return <div className="skel" style={{ height: 60 }} />;
+  if (loading && rows.length === 0) return <div className="skel" style={{ height: 60 }} />;
+
+  if (error && rows.length === 0) {
+    return (
+      <div className="err" role="alert">
+        <Icon name="alert" size="sm" /> {error}{' '}
+        <button type="button" className="btn btn-sm" onClick={load}>Thử lại</button>
+      </div>
+    );
+  }
 
   if (rows.length === 0) {
     return <p className="hint">Chưa có lời mời nào được gửi.</p>;

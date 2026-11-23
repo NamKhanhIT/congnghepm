@@ -174,7 +174,7 @@ public class TasksController : ControllerBase
             Status = "todo",
             AssigneeId = request.AssigneeId,
             CreatedBy = userId,
-            DueAt = request.DueAt
+            DueAt = request.DueAt?.ToUniversalTime()
         };
         _db.Tasks.Add(task);
         await _db.SaveChangesAsync(ct);
@@ -195,7 +195,10 @@ public class TasksController : ControllerBase
             await _db.SaveChangesAsync(ct);
         }
 
-        return Ok(ToDto(task, project.Code, null));
+        // Trả kèm tên người phụ trách
+        var assigneeName = request.AssigneeId is null ? null
+            : await _db.Users.AsNoTracking().Where(u => u.Id == request.AssigneeId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+        return Ok(ToDto(task, project.Code, assigneeName));
     }
 
     [HttpGet("tasks/{id:guid}")]
@@ -265,7 +268,7 @@ public class TasksController : ControllerBase
         }
 
         if (request.ClearDueDate) task.DueAt = null;
-        else if (request.DueAt is not null) task.DueAt = request.DueAt;
+        else if (request.DueAt is not null) task.DueAt = request.DueAt.Value.ToUniversalTime();
 
         // Cập nhật theo version
         var affected = await _db.Tasks

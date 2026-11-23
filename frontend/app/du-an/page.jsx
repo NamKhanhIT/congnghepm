@@ -194,7 +194,7 @@ export default function ProjectsPage() {
           <EmptyLine icon="search" text="Không có dự án nào khớp bộ lọc." />
         ) : layout === 'table' ? (
           <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl tbl-proj">
               <thead>
                 <tr>
                   <th style={{ width: 32 }} aria-label="Gắn sao" />
@@ -207,7 +207,8 @@ export default function ProjectsPage() {
                   <tr className="grp-row">
                     <td colSpan={9}>
                       {ws.id !== 'other' ? <Link href={`/khong-gian/${ws.id}`}><Icon name="building" size="sm" /> {ws.name}</Link> : ws.name}
-                      <span className="muted small"> · {items.length} dự án{ws.role === 'owner' ? ' · bạn là chủ không gian' : ''}</span>
+                      <span className="grp-meta">{items.length} dự án</span>
+                      {ws.role === 'owner' ? <span className="grp-meta">Bạn là chủ không gian</span> : null}
                     </td>
                   </tr>
                   {items.map((project) => {
@@ -220,7 +221,14 @@ export default function ProjectsPage() {
                           <Link href={`/du-an/${project.id}`} className="strong" onClick={(e) => e.stopPropagation()}>{project.name}</Link>
                           <div className="small muted ell" style={{ maxWidth: 360 }}>{project.description || 'Chưa có mô tả.'}</div>
                         </td>
-                        <td>{sprint ? <span className="small"><span className="dot t-ok" /> {sprint.name} · <span className="muted">{sprintRemaining(sprint.endDate)}</span></span> : <span className="small muted">Chưa có sprint chạy</span>}</td>
+                        <td>
+                          {sprint ? (
+                            <div className="pt-sprint">
+                              <span className="pt-sprint-n">{sprint.name}</span>
+                              <span className={`pt-sprint-d${sprintRemaining(sprint.endDate).startsWith('quá hạn') ? ' t-bad' : ''}`}>{sprintRemaining(sprint.endDate)}</span>
+                            </div>
+                          ) : <span className="small muted">Chưa có sprint chạy</span>}
+                        </td>
                         <td><ProgressBar value={project.doneTasks} total={project.totalTasks} /></td>
                         <td className="ta-r num">{project.doneTasks}/{project.totalTasks}</td>
                         <td className={`ta-r num${project.overdueTasks ? ' t-bad strong' : ' muted'}`}>{project.overdueTasks}</td>

@@ -10,6 +10,7 @@ import Shell from '../../components/Shell.jsx';
 import { useSession } from '../../components/SessionProvider.jsx';
 import { useToast } from '../../components/ToastProvider.jsx';
 import { StatusPill } from '../../components/Bits.jsx';
+import ActivityFeed from '../../components/ActivityFeed.jsx';
 import { burndownSeries, SprintPulseChart } from '../../components/ProjectInsights.jsx';
 import { allowedTransitions, priorityMeta, statusMeta } from '../../lib/constants.mjs';
 import {
@@ -29,7 +30,6 @@ const ACTION = {
   todo: { label: 'Bắt đầu', verb: 'bắt đầu', next: 'doing' },
   doing: { label: 'Gửi duyệt', verb: 'gửi duyệt', next: 'review' },
 };
-const DOT = { todo: '#A9B3C1', doing: '#2457C5', review: '#D49A2A', done: '#1F7A4D' };
 const MAX_ROWS = 8;
 
 const taskHref = (t, panel) => `/du-an/${t.projectId}?task=${t.id}${panel ? `&panel=${panel}` : ''}`;
@@ -403,17 +403,7 @@ export default function OverviewPage() {
               <section className="ov2-feed" aria-labelledby="ov2-act">
                 <h2 id="ov2-act">Hoạt động gần đây</h2>
                 {activity.length === 0 ? <p className="ov2-empty flat">Chưa có hoạt động nào trong các dự án của bạn.</p> : (
-                  <ol>
-                    {activity.slice(0, 5).map((a) => (
-                      <li key={a.id}>
-                        <i style={{ background: DOT[a.newStatus] ?? '#A9B3C1' }} aria-hidden="true" />
-                        <span className="c">
-                          <b>{a.actorName}</b> chuyển <Link href={`/du-an/${a.projectId}?task=${a.taskId}`} className="mono tk">{a.projectCode}-{a.number}</Link> sang <b>{statusMeta(a.newStatus).label}</b>
-                          <span className="sub">{a.title}, {relativeTime(a.changedAt)}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
+                  <ActivityFeed items={activity.slice(0, 5)} showProject onOpenTask={(a) => router.push(`/du-an/${a.projectId}?task=${a.taskId}`)} />
                 )}
               </section>
             </div>

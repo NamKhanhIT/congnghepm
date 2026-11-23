@@ -112,3 +112,63 @@
 @media (prefers-reduced-motion:reduce){.ev-q-pending .ic{animation:none}}
 .rm-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-2)}
 .rm-meta b{font-weight:600;color:var(--ink)}
+
+/* Tab Sprint */
+.sp-plan{display:flex;flex-direction:column;gap:16px}
+.sp-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.sp-h{font-size:20px;line-height:1.25;color:var(--ink);margin:0}
+.sp-rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:4px}
+.sp-chip{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.sp-chip:hover{border-color:var(--line-strong)}
+.sp-chip:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.sp-chip.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.sp-chip-s{font-size:12.5px;color:var(--ink-3)}
+.sp-chip.is-active .sp-chip-s{color:var(--ok,var(--teal));font-weight:600}
+.sp-chip-n{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-chip-d{font-size:12.5px;color:var(--ink-3)}
+.sp-chip-p{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.sp-chip-p .prog{flex:1}
+.sp-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:16px;align-items:start}
+.sp-detail{padding:20px;display:flex;flex-direction:column;gap:16px}
+.sp-dh{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.sp-dh-t h3{margin:0 0 4px;font-size:18px;color:var(--ink);overflow-wrap:break-word;min-width:0}
+.sp-goal{margin:0;color:var(--ink-2);font-size:14px}
+.sp-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+.sp-figs>div{padding:2px 16px;border-left:1px solid var(--line)}
+.sp-figs>div:first-child{padding-left:0;border-left:0}
+.sp-figs dt{font-size:12.5px;color:var(--ink-3)}
+.sp-figs dd{margin:2px 0 0;font-size:22px;font-weight:600;color:var(--ink)}
+.sp-figs .bad dd{color:var(--bad)}
+.sp-prog{display:flex;align-items:center;gap:12px}
+.sp-prog .prog{flex:1}
+.sp-tbl td{padding:10px 12px}
+.sp-tbl tr.is-done .sp-link{color:var(--ink-3)}
+.sp-title{max-width:0;width:50%}
+.sp-link{display:block;width:100%;padding:0;border:0;background:none;font:inherit;color:var(--ink);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.sp-link:hover{color:var(--primary-text);text-decoration:underline}
+.sp-link:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:2px}
+.sp-move{width:auto;min-height:32px;font-size:13px;padding-top:4px;padding-bottom:4px}
+.sp-empty{padding:24px 12px;text-align:center;color:var(--ink-3)}
+.sp-backlog{padding:16px;display:flex;flex-direction:column;gap:12px;position:sticky;top:72px}
+.sp-bh h3{margin:0;font-size:16px;color:var(--ink)}
+.sp-bsearch{max-width:none}
+.sp-blist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:520px;overflow-y:auto}
+.sp-blist li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sp-blist li:last-child{border-bottom:0}
+.sp-bi{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.sp-note{margin:0}
+@media (max-width:1100px){.sp-body{grid-template-columns:minmax(0,1fr)}.sp-backlog{position:static}}
+@media (max-width:760px){.sp-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-rail{grid-auto-columns:minmax(200px,80%)}}
+.sp-tbl .nw{white-space:nowrap}
+.sp-move{max-width:180px}
+.sp-backlog{align-self:start;height:auto}
+.sp-body>.card{margin:0}
+.sp-bsearch{flex:none}
+.sp-title{width:auto;max-width:none;min-width:200px}
+.sp-tbl .sp-link{white-space:normal;overflow:visible}
+.sp-move{max-width:150px}
+.sp-backlog .sp-bsearch{flex:none}
+.sp-body{grid-template-columns:minmax(0,1fr) minmax(260px,300px)}
+.sp-tbl th,.sp-tbl td{padding:10px 8px}
+.sp-tbl .sp-move{max-width:132px}
+.sp-title{min-width:160px}

@@ -233,7 +233,32 @@ Quy ước đặt tên class ngắn: `btn btn-p` (nút chính), `btn-g` (nút n�
 
 ---
 
-## 9. Chạy và build
+## 9. Chuẩn danh sách (phân trang, tìm kiếm, lọc)
+
+Mọi danh sách mới phải theo chuẩn này. Trang **Thông báo** là mẫu tham khảo.
+
+**Backend:** dùng `backend/Services/Paging.cs`.
+- Action nhận tham số `[FromQuery] ListQuery query`. API đọc được `?page=&pageSize=&q=&filter=`.
+  - `pageSize` bị giới hạn từ 1 đến 100.
+  - `q` được cắt khoảng trắng và giới hạn 100 ký tự.
+- Tìm kiếm: `EF.Functions.ILike(cột, Paging.Like(term), Paging.LikeEscape)`. Hàm `Paging.Like` escape `%`, `_` và `\`, nên người dùng gõ những ký tự này cũng không làm hỏng truy vấn.
+- Luôn sắp thứ tự ổn định (có thêm khoá phụ, ví dụ `Id`) rồi gọi `.ToPagedAsync(query, selector, ct)`. Hàm này đếm tổng và lấy đúng một trang ngay trong SQL. Trang yêu cầu vượt quá thì trả về trang cuối.
+- Phản hồi có dạng `{ items, page, pageSize, total, totalPages }`, có thể kèm `counts` (số đếm cho từng tab), gom bằng một truy vấn `GROUP BY`.
+
+**Frontend:** dùng `lib/list-query.mjs` và `components/ListKit.jsx`.
+- `const list = useListQuery('/duong-dan', { pageSize: 20 })`. Hook này:
+  - giữ `page`, `pageSize`, `q`, `filter` trên URL, nên tải lại trang hoặc gửi link vẫn đúng trạng thái;
+  - chờ người dùng ngừng gõ 300ms mới tìm (debounce);
+  - huỷ request cũ bằng `AbortController` khi tham số đổi.
+- Các component:
+  - `SearchBox` (ô tìm kiếm có nút xoá);
+  - `FilterTabs` (tab lọc kèm số đếm);
+  - `Pagination` (khoảng đang xem, số trang có dấu ba chấm, chọn 20, 50 hoặc 100 dòng mỗi trang);
+  - `ListBody` (bốn trạng thái: đang tải, lỗi kèm nút thử lại, rỗng, có dữ liệu).
+
+**Các danh sách nên chuyển sang chuẩn này tiếp theo:** Việc của tôi, Backlog của dự án, Nhật ký kiểm toán và Tài khoản trong khu quản trị.
+
+## 10. Chạy và build
 
 ```powershell
 cd frontend
@@ -243,7 +268,7 @@ npm run dev
 
 Lệnh `npm run dev` mở `http://127.0.0.1:3000`. `npm run build` dùng để kiểm tra lỗi biên dịch trước khi nộp. Nếu backend chạy ở địa chỉ khác thì đặt `BACKEND_URL` trước khi chạy.
 
-## 10. Câu hỏi hay gặp
+## 11. Câu hỏi hay gặp
 
 - **Vì sao gọi `/api/...` mà không gọi thẳng `:5052`?** Để trình duyệt chỉ làm việc với một origin. Nhờ vậy cookie phiên `HttpOnly` hoạt động bình thường, không cần cấu hình CORS, và backend vẫn kiểm tra Origin cùng CSRF như thường.
 - **Ẩn nút trên giao diện có đủ an toàn không?** Không. Giao diện chỉ ẩn nút để người dùng đỡ bấm nhầm; mọi quyền đều được backend kiểm tra lại (`AccessService`).

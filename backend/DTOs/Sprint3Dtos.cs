@@ -35,7 +35,8 @@ public record NotificationDto(
     string? ActorName, bool IsRead, DateTimeOffset CreatedAt);
 
 public record NotificationListResponse(
-    IReadOnlyList<NotificationDto> Items, int UnreadCount, int Page, int PageSize);
+    IReadOnlyList<NotificationDto> Items, int UnreadCount, int Page, int PageSize,
+    int Total = 0, int TotalPages = 1, IReadOnlyDictionary<string, int>? Counts = null);
 
 public record MarkNotificationsReadRequest(IReadOnlyList<Guid>? Ids);
 

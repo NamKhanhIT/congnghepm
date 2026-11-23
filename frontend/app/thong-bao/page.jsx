@@ -1,18 +1,20 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../lib/api.mjs';
 import { Icon } from '../../components/Icon.jsx';
 import Shell, { notifyNavChanged } from '../../components/Shell.jsx';
 import { useSession } from '../../components/SessionProvider.jsx';
 import { useToast } from '../../components/ToastProvider.jsx';
-import { EmptyLine } from '../../components/Bits.jsx';
+import { FilterTabs, ListBody, Pagination, SearchBox } from '../../components/ListKit.jsx';
+import { useListQuery } from '../../lib/list-query.mjs';
 import { formatDateTime } from '../../lib/constants.mjs';
 import { relativeTime } from '../../lib/ui.mjs';
 
 const KIND = {
   taskAssigned: { icon: 'user-check', label: 'Giao việc' },
+  taskUnassigned: { icon: 'user-x', label: 'Gỡ giao việc' },
   taskStatus: { icon: 'swap', label: 'Trạng thái' },
   taskReminder: { icon: 'bell-ring', label: 'Nhắc việc' },
   taskDueSoon: { icon: 'hourglass', label: 'Sắp đến hạn' },
@@ -22,7 +24,9 @@ const KIND = {
   invitationAccepted: { icon: 'user-check', label: 'Lời mời' },
   roleChanged: { icon: 'badge-check', label: 'Vai trò' },
   projectTransfer: { icon: 'folder', label: 'Dự án' },
+  projectUpdated: { icon: 'folder', label: 'Dự án' },
 };
+
 const FILTERS = [
   { key: 'all', label: 'Tất cả' },
   { key: 'unread', label: 'Chưa đọc' },
@@ -30,7 +34,6 @@ const FILTERS = [
   { key: 'reminder', label: 'Nhắc việc' },
   { key: 'project', label: 'Dự án & lời mời' },
 ];
-const PAGE = 30;
 
 function hrefFor(item) {
   if (item.targetKind === 'task' && item.targetId && item.projectId) return `/du-an/${item.projectId}?task=${item.targetId}`;
@@ -40,56 +43,35 @@ function hrefFor(item) {
   return '/tong-quan';
 }
 
-function matches(item, filter) {
-  if (filter === 'unread') return !item.isRead;
-  if (filter === 'task') return ['taskAssigned', 'taskUnassigned', 'taskStatus', 'attachmentAdded'].includes(item.kind);
-  if (filter === 'reminder') return ['taskReminder', 'taskDueSoon', 'taskOverdue'].includes(item.kind);
-  if (filter === 'project') return ['projectInvitation', 'invitationAccepted', 'roleChanged', 'projectTransfer'].includes(item.kind);
-  return true;
-}
-
 export default function NotificationsPage() {
   const router = useRouter();
   const { user, loading: sessionLoading } = useSession();
   const { push } = useToast();
-  const [items, setItems] = useState([]);
-  const [unread, setUnread] = useState(0);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [filter, setFilter] = useState('all');
   const [system, setSystem] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async (nextPage = 1) => {
-    setLoading(true);
-    try {
-      const data = await api.get(`/notifications?page=${nextPage}&pageSize=${PAGE}`);
-      setItems((current) => (nextPage === 1 ? data.items : [...current, ...data.items]));
-      setUnread(data.unreadCount ?? 0);
-      setHasMore((data.items?.length ?? 0) === PAGE);
-      setPage(nextPage);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) { router.replace('/dang-nhap'); return; }
-      push(err.message, 'err');
-    } finally {
-      setLoading(false);
-    }
-  }, [router, push]);
+  const list = useListQuery('/notifications', { pageSize: 20, enabled: Boolean(user) });
+  const { data, loading, error, state } = list;
+  const items = data?.items ?? [];
+  const unread = data?.unreadCount ?? 0;
 
   useEffect(() => {
     if (sessionLoading) return;
     if (!user) { router.replace('/dang-nhap'); return; }
-    load(1);
     api.get('/announcements/active').then((rows) => setSystem((rows ?? []).filter((r) => r.display !== 'banner'))).catch(() => {});
-  }, [user, sessionLoading, load, router]);
+  }, [user, sessionLoading, router]);
+
+  useEffect(() => {
+    if (error && /đăng nhập/i.test(error)) router.replace('/dang-nhap');
+  }, [error, router]);
 
   const markAll = async () => {
     try {
       await api.post('/notifications/read', { ids: [] });
-      setItems((list) => list.map((n) => ({ ...n, isRead: true })));
-      setUnread(0);
       notifyNavChanged();
-    } catch (err) { push(err.message, 'err'); }
+      list.reload();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) { router.replace('/dang-nhap'); return; }
+      push(err.message, 'err');
+    }
   };
 
   const open = async (item) => {
@@ -99,10 +81,12 @@ export default function NotificationsPage() {
     router.push(hrefFor(item));
   };
 
-  const shown = items.filter((n) => matches(n, filter));
+  const emptyText = state.q.trim()
+    ? `Không có thông báo nào khớp “${state.q.trim()}”.`
+    : state.filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào trong mục này.';
 
   return (
-    <Shell crumbs={[{ label: 'Thông báo' }]} wide={false}>
+    <Shell crumbs={[{ label: 'Thông báo' }]}>
       <div className="phead">
         <div>
           <h1 className="ptitle">Thông báo</h1>
@@ -117,50 +101,59 @@ export default function NotificationsPage() {
       {system.length ? (
         <section className="card">
           <div className="card-h"><div className="card-t"><Icon name="megaphone" /> Từ quản trị hệ thống</div></div>
-          <div className="lst">
+          <ul className="nt-list">
             {system.map((s) => (
-              <div key={s.id} className="li nt-row">
-                <span className={`nt-ic sev-${s.severity}`}><Icon name="megaphone" size="sm" /></span>
-                <span className="c"><span className="ttl">{s.title}</span><span className="sub" style={{ display: 'block' }}>{s.body}</span></span>
-                <span className="small muted">{relativeTime(s.startsAt)}</span>
-              </div>
+              <li key={s.id}>
+                <div className="nt-item" style={{ cursor: 'default' }}>
+                  <span className="nt-ic"><Icon name="megaphone" size="sm" /></span>
+                  <span className="nt-main"><span className="nt-t">{s.title}</span><span className="nt-b">{s.body}</span></span>
+                  <span className="nt-kind">Hệ thống</span>
+                  <span className="nt-when">{relativeTime(s.startsAt)}</span>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       ) : null}
 
-      <section className="card">
-        <div className="toolbar">
-          <div className="seg seg-sm">
-            {FILTERS.map((f) => (
-              <button key={f.key} type="button" className={filter === f.key ? 'on' : ''} onClick={() => setFilter(f.key)}>
-                {f.label}{f.key === 'unread' && unread ? <span className="cnt-i">{unread}</span> : null}
-              </button>
-            ))}
-          </div>
+      <section className="card card-flush">
+        <div className="lk-bar">
+          <SearchBox value={list.term} onChange={list.setTerm} placeholder="Tìm trong tiêu đề hoặc nội dung" />
+          <FilterTabs items={FILTERS} value={state.filter} onChange={list.setFilter} counts={data?.counts} label="Lọc thông báo" />
         </div>
-        {loading && items.length === 0 ? <div className="card-b col g8">{[0, 1, 2].map((i) => <div key={i} className="skel" style={{ height: 40 }} />)}</div> : null}
-        {!loading && shown.length === 0 ? <EmptyLine icon="inbox" text="Không có thông báo nào trong mục này." /> : null}
-        <div className="lst">
-          {shown.map((item) => {
-            const kind = KIND[item.kind] ?? { icon: 'bell', label: 'Khác' };
-            return (
-              <button key={item.id} type="button" className={`li nt-row click${item.isRead ? '' : ' unread'}`} onClick={() => open(item)}>
-                <span className="nt-ic"><Icon name={kind.icon} size="sm" /></span>
-                <span className="c">
-                  <span className="ttl">{item.title}</span>
-                  <span className="sub" style={{ display: 'block' }}>{item.body}</span>
-                </span>
-                <span className="nt-meta">
-                  <span className="tagp">{kind.label}</span>
-                  <span className="small muted" title={formatDateTime(item.createdAt)}>{relativeTime(item.createdAt)}{item.actorName ? ` · ${item.actorName}` : ''}</span>
-                </span>
-                {item.isRead ? <span className="udot off" /> : <span className="udot" aria-label="Chưa đọc" />}
-              </button>
-            );
-          })}
-        </div>
-        {hasMore ? <div className="card-f"><button className="btn btn-sm" onClick={() => load(page + 1)} disabled={loading}>{loading ? 'Đang tải…' : 'Tải thêm'}</button></div> : null}
+
+        <ListBody loading={loading} error={error} empty={items.length === 0} emptyText={emptyText} onRetry={list.reload}>
+          <ul className="nt-list">
+            {items.map((item) => {
+              const kind = KIND[item.kind] ?? { icon: 'bell', label: 'Khác' };
+              return (
+                <li key={item.id}>
+                  <button type="button" className={`nt-item${item.isRead ? '' : ' unread'}`} onClick={() => open(item)}>
+                    <span className="nt-ic"><Icon name={kind.icon} size="sm" /></span>
+                    <span className="nt-main">
+                      <span className="nt-t">{item.title}</span>
+                      <span className="nt-b">{item.body}</span>
+                    </span>
+                    <span className="nt-kind">{kind.label}{item.isRead ? '' : <span className="sr">, chưa đọc</span>}</span>
+                    <span className="nt-when" title={formatDateTime(item.createdAt)}>
+                      <b>{relativeTime(item.createdAt)}</b>
+                      {item.actorName ?? ''}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </ListBody>
+
+        <Pagination
+          page={data?.page ?? state.page}
+          pageSize={data?.pageSize ?? state.pageSize}
+          total={data?.total ?? 0}
+          totalPages={data?.totalPages ?? 1}
+          onPage={list.setPage}
+          onPageSize={list.setPageSize}
+        />
       </section>
     </Shell>
   );

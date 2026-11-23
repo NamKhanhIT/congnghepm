@@ -62,7 +62,7 @@ public class RemindersController : ControllerBase
 
         rule.Enabled = request.Enabled;
         rule.IntervalMinutes = request.IntervalMinutes is < 15 or > 10080 ? 120 : request.IntervalMinutes;
-        rule.StartAt = request.ClearStart ? null : request.StartAt;
+        rule.StartAt = request.ClearStart ? null : request.StartAt?.ToUniversalTime();
         // Đổi cấu hình thì tính lại slot
         rule.LastSlot = -1;
         rule.UpdatedAt = DateTimeOffset.UtcNow;

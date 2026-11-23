@@ -6,6 +6,7 @@ import { api } from '../lib/api.mjs';
 import { Icon } from './Icon.jsx';
 import { CountUp } from './Motion.jsx';
 import { Avatar, EmptyLine, MiniBars, ProgressBar, StatusStack } from './Bits.jsx';
+import ActivityFeed from './ActivityFeed.jsx';
 import { statusMeta } from '../lib/constants.mjs';
 import { daysUntil, dueText, relativeTime, sprintRemaining, vnDate, vnDayMonth } from '../lib/ui.mjs';
 
@@ -261,17 +262,7 @@ export function ProjectOverview({ project, tasks, members, sprints, repository, 
             {activity === null ? <div className="card-b"><div className="skel" style={{ height: 60 }} /></div> : activity.length === 0 ? (
               <EmptyLine icon="activity" text="Chưa có lần chuyển trạng thái nào." />
             ) : (
-              <ol className="feed">
-                {activity.map((a) => (
-                  <li key={a.id}>
-                    <i className={`fd fd-${a.newStatus}`} aria-hidden="true" />
-                    <div className="c">
-                      <div className="ft"><b>{a.actorName}</b> → <b>{statusMeta(a.newStatus).label}</b> <button type="button" className="linklike mono tk" onClick={() => onOpenTask(a.taskId)}>{a.projectCode}-{a.number}</button></div>
-                      <div className="fm ell">{a.title} · {relativeTime(a.changedAt)}</div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <ActivityFeed items={activity} onOpenTask={(a) => onOpenTask(a.taskId)} />
             )}
           </section>
 

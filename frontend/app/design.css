@@ -1,6 +1,7 @@
 /* Hallmark · checked: 2026-11-22 · genre: modern-minimal (inferred) · scope: app
  * waive 56: sidebar và topbar sticky ở hai cột khác nhau, không chồng nhau · waive 63 dang-nhap:214: minh hoạ sản phẩm của chủ dự án, giữ nguyên
  * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · dropped #s-task, #s-target, các handler tab Sprint cũ, nút Tải thêm ở Thông báo · chuyển vào SprintPlanner (ô Chuyển từng dòng, nút Đưa vào ở backlog) và ListKit (phân trang, lọc phía server) */
 /* Hệ thiết kế dùng chung */
 :root{
   --font:var(--font-literata),'Literata',Georgia,'Times New Roman',serif;
