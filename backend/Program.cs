@@ -1,3 +1,4 @@
+using Npgsql;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using QuanLyDuAn.Api.Data;
@@ -98,11 +99,44 @@ app.Use(async (context, next) =>
     {
         await ApiResults.ErrorAsync(context, error);
     }
-    catch (DbUpdateException)
+    catch (Exception error) when (FindPostgresError(error) is { } pg && !context.Response.HasStarted)
+    {
+        // Phân loại lỗi PostgreSQL theo mã SqlState
+        switch (pg.SqlState)
+        {
+            case PostgresErrorCodes.UniqueViolation:
+                await ApiResults.ErrorAsync(context, 409, "CONFLICT", "Dữ liệu bị trùng với dữ liệu đã có. Hãy kiểm tra lại.");
+                break;
+            case PostgresErrorCodes.ForeignKeyViolation:
+            case PostgresErrorCodes.CheckViolation:
+            case PostgresErrorCodes.NotNullViolation:
+                await ApiResults.ErrorAsync(context, 400, "INVALID_DATA", "Dữ liệu không hợp lệ hoặc tham chiếu tới bản ghi không còn tồn tại.");
+                break;
+            default:
+                app.Logger.LogError(error, "Lỗi cơ sở dữ liệu");
+                await ApiResults.ErrorAsync(context, 500, "DATABASE_ERROR", "Lỗi cơ sở dữ liệu. Hãy thử lại sau.");
+                break;
+        }
+    }
+    catch (DbUpdateException) when (!context.Response.HasStarted)
     {
         await ApiResults.ErrorAsync(context, 409, "CONFLICT", "Thao tác xung đột với dữ liệu hiện có. Hãy tải lại và thử lại.");
     }
+    catch (Exception error) when (!context.Response.HasStarted && error is not OperationCanceledException)
+    {
+        // Lỗi chưa lường trước: ghi log, trả JSON gọn, không lộ stack trace
+        app.Logger.LogError(error, "Lỗi không xử lý được");
+        await ApiResults.ErrorAsync(context, 500, "SERVER_ERROR", "Máy chủ gặp lỗi. Hãy thử lại sau.");
+    }
 });
+
+// Tìm PostgresException nằm trong lỗi (có thể bị bọc trong DbUpdateException)
+static PostgresException? FindPostgresError(Exception error)
+{
+    for (var e = error; e is not null; e = e.InnerException)
+        if (e is PostgresException pg) return pg;
+    return null;
+}
 
 app.MapControllers();
 

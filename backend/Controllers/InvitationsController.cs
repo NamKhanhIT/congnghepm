@@ -30,7 +30,7 @@ public class InvitationsController : ControllerBase
         Guid projectId, [FromBody] InviteProjectMemberRequest request, CancellationToken ct)
     {
         var inviterId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequirePermissionAsync(projectId, inviterId, "member.invite", ct);
+        var inviter = await _access.RequirePermissionAsync(projectId, inviterId, "member.invite", ct);
 
         var identifier = (request.Email ?? string.Empty).Trim();
         if (identifier.Length == 0)
@@ -39,6 +39,9 @@ public class InvitationsController : ControllerBase
         var role = (request.Role ?? "member").Trim().ToLowerInvariant();
         if (role is not ("manager" or "member"))
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
+        // Mời làm trưởng dự án thì cần thêm quyền đổi vai trò (tránh nâng quyền qua lời mời)
+        if (role == "manager" && !await _access.HasPermissionAsync(projectId, inviterId, inviter.Role, "member.changeRole", ct))
+            throw ApiException.Forbidden("Bạn không có quyền mời người với vai trò trưởng dự án.");
 
         // Tìm người dùng
         var target = await _db.Users
@@ -193,6 +196,17 @@ public class InvitationsController : ControllerBase
             .AnyAsync(m => m.ProjectId == invitation.ProjectId && m.UserId == userId, ct);
         if (!alreadyMember)
         {
+            // Dự án có thể đã được chuyển sang không gian khác mà người này chưa thuộc
+            var inWorkspace = await _db.WorkspaceMembers
+                .AnyAsync(m => m.WorkspaceId == project.WorkspaceId && m.UserId == userId, ct);
+            if (!inWorkspace)
+            {
+                invitation.Status = "expired";
+                await _db.SaveChangesAsync(ct);
+                throw ApiException.Conflict("NOT_IN_WORKSPACE",
+                    "Dự án đã chuyển sang không gian làm việc khác nên lời mời không còn dùng được. Hãy nhờ người mời gửi lại.");
+            }
+
             _db.ProjectMembers.Add(new ProjectMember
             {
                 ProjectId = invitation.ProjectId,

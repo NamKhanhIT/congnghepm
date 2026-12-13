@@ -61,9 +61,13 @@ public class PermissionsController : ControllerBase
         Guid projectId, Guid userId, [FromBody] SetPermissionsRequest request, CancellationToken ct)
     {
         var callerId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequirePermissionAsync(projectId, callerId, "member.managePermissions", ct);
+        var caller = await _access.RequirePermissionAsync(projectId, callerId, "member.managePermissions", ct);
 
         var member = await _access.RequireProjectMemberAsync(projectId, userId, ct);
+
+        // Thành viên được giao quyền phân quyền không được tự nâng quyền cho mình hay sửa quyền trưởng dự án
+        if (caller.Role != "manager" && (userId == callerId || member.Role == "manager"))
+            throw ApiException.Forbidden("Chỉ trưởng dự án mới sửa được quyền của chính mình hoặc của trưởng dự án khác.");
 
         var granted = request.Granted?.Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];
         var denied = request.Denied?.Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];

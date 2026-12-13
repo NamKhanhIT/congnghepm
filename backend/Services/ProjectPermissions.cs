@@ -82,7 +82,9 @@ public static class ProjectPermissions
         new("sprint.start", "Sprint", "Bắt đầu Sprint",
             "Chuyển Sprint từ đã lên kế hoạch sang đang chạy.", true, false),
         new("sprint.complete", "Sprint", "Kết thúc Sprint",
-            "Kết thúc Sprint đang chạy, giữ nguyên công việc còn dở.", true, false),
+            "Kết thúc Sprint đang chạy, chuyển việc còn dở về backlog hoặc sang Sprint sau.", true, false),
+        new("sprint.delete", "Sprint", "Xoá Sprint",
+            "Xoá Sprint chưa bắt đầu, công việc trong đó quay về backlog.", true, false),
         new("sprint.assign", "Sprint", "Gán công việc vào Sprint",
             "Đưa công việc vào hoặc gỡ khỏi Sprint.", true, false),
 

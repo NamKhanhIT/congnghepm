@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using QuanLyDuAn.Api.Data;
@@ -94,7 +95,8 @@ public class GitHubWebhookService
                 Sha = sha,
                 Message = payload.Message ?? string.Empty,
                 AuthorName = payload.Author?.Name ?? payload.Author?.Email,
-                CommittedAt = payload.CommittedAt ?? DateTimeOffset.UtcNow,
+                // GitHub gửi giờ kèm múi giờ (+07:00), PostgreSQL chỉ nhận UTC
+                CommittedAt = payload.CommittedAt?.ToUniversalTime() ?? DateTimeOffset.UtcNow,
                 HtmlUrl = payload.HtmlUrl ?? string.Empty
             };
             _db.GitHubCommits.Add(commit);
@@ -114,12 +116,18 @@ public class GitHubWebhookService
         var codes = ExtractTaskCodes(commit.Message);
         if (codes.Count == 0) return 0;
 
+        var projectCodeOfRepo = await _db.Projects.AsNoTracking()
+            .Where(p => p.Id == commit.ProjectId).Select(p => p.Code).FirstAsync(ct);
+
         var created = 0;
         foreach (var code in codes)
         {
             var parts = code.Split('-');
             var projectCode = parts[0].ToUpperInvariant();
             if (!int.TryParse(parts[1], out var number)) continue;
+
+            // Chỉ nhận mã đúng của dự án này (tránh "UTF-8" bị hiểu thành task số 8)
+            if (!string.Equals(projectCode, projectCodeOfRepo, StringComparison.OrdinalIgnoreCase)) continue;
 
             var task = await _db.Tasks
                 .FirstOrDefaultAsync(t => t.ProjectId == commit.ProjectId && t.Number == number, ct);
@@ -153,21 +161,22 @@ public class GitHubPayload
     public RepositoryPayload? Repository { get; set; }
     public List<Commit> Commits { get; set; } = new();
 
+    // Tên trường theo đúng JSON GitHub gửi (snake_case, id, timestamp, url)
     public class RepositoryPayload
     {
         public long Id { get; set; }
-        public string? FullName { get; set; }
-        public string? HtmlUrl { get; set; }
+        [JsonPropertyName("full_name")] public string? FullName { get; set; }
+        [JsonPropertyName("html_url")] public string? HtmlUrl { get; set; }
     }
 
     public class Commit
     {
-        public string? Sha { get; set; }
+        [JsonPropertyName("id")] public string? Sha { get; set; }
         public string? Message { get; set; }
         public Author? Author { get; set; }
         public Author? Committer { get; set; }
-        public DateTimeOffset? CommittedAt { get; set; }
-        public string? HtmlUrl { get; set; }
+        [JsonPropertyName("timestamp")] public DateTimeOffset? CommittedAt { get; set; }
+        [JsonPropertyName("url")] public string? HtmlUrl { get; set; }
     }
 
     public class Author

@@ -324,6 +324,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.Property(x => x.Version).IsRequired();
+            e.Property(x => x.ItemType).HasMaxLength(10).IsRequired();
             e.HasIndex(x => new { x.ProjectId, x.Number }).IsUnique().HasDatabaseName("ix_tasks_project_id_number");
             e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_tasks_id_project_id");
             e.HasIndex(x => new { x.ProjectId, x.Status }).HasDatabaseName("ix_tasks_project_status");

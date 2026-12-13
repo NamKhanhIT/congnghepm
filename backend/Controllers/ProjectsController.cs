@@ -70,7 +70,7 @@ public class ProjectsController : ControllerBase
     public async Task<ActionResult<ProjectDto>> Update(Guid id, [FromBody] UpdateProjectRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(id, userId, ct);
+        var member = await _access.RequireAnyPermissionAsync(id, userId, ct, "project.rename", "project.update");
 
         var project = await _db.Projects.FirstAsync(p => p.Id == id, ct);
         if (request.Name is not null)
@@ -83,7 +83,7 @@ public class ProjectsController : ControllerBase
         project.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
 
-        return Ok(new ProjectDto(project.Id, project.WorkspaceId, project.Code, project.Name, project.Description, "manager", project.CreatedAt));
+        return Ok(new ProjectDto(project.Id, project.WorkspaceId, project.Code, project.Name, project.Description, member.Role, project.CreatedAt));
     }
 
     [HttpGet("{id:guid}/members")]
@@ -105,11 +105,14 @@ public class ProjectsController : ControllerBase
     public async Task<ActionResult<ProjectMemberDto>> AddMember(Guid id, [FromBody] AddProjectMemberRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(id, userId, ct);
+        var caller = await _access.RequirePermissionAsync(id, userId, "member.invite", ct);
 
         var role = request.Role?.Trim().ToLowerInvariant() ?? string.Empty;
         if (role is not ("manager" or "member"))
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
+        // Thêm trưởng dự án thì cần thêm quyền đổi vai trò
+        if (role == "manager" && !await _access.HasPermissionAsync(id, userId, caller.Role, "member.changeRole", ct))
+            throw ApiException.Forbidden("Bạn không có quyền thêm người với vai trò trưởng dự án.");
 
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == id, ct);
         var inWorkspace = await _db.WorkspaceMembers
@@ -138,7 +141,7 @@ public class ProjectsController : ControllerBase
     public async Task<ActionResult> RemoveMember(Guid id, Guid userId, CancellationToken ct)
     {
         var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(id, currentUserId, ct);
+        await _access.RequirePermissionAsync(id, currentUserId, "member.remove", ct);
 
         var membership = await _db.ProjectMembers
             .FirstOrDefaultAsync(m => m.ProjectId == id && m.UserId == userId, ct);
@@ -160,6 +163,9 @@ public class ProjectsController : ControllerBase
                 .SetProperty(t => t.UpdatedAt, DateTimeOffset.UtcNow)
                 .SetProperty(t => t.Version, t => t.Version + 1), ct);
 
+        // Quyền ghi đè của người bị gỡ cũng bỏ luôn
+        await _db.ProjectPermissions.Where(p => p.ProjectId == id && p.UserId == userId).ExecuteDeleteAsync(ct);
+
         _db.ProjectMembers.Remove(membership);
         await _db.SaveChangesAsync(ct);
         return NoContent();
@@ -178,6 +184,7 @@ public class ProjectsController : ControllerBase
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
 
         var membership = await _db.ProjectMembers
+            .Include(m => m.User)
             .FirstOrDefaultAsync(m => m.ProjectId == id && m.UserId == userId, ct);
         if (membership is null)
             throw ApiException.NotFound("Người dùng này không phải thành viên của dự án.");
@@ -194,6 +201,9 @@ public class ProjectsController : ControllerBase
 
         membership.Role = role;
         await _db.SaveChangesAsync(ct);
+
+        // Đổi vai trò thì quyền quay về mặc định của vai trò mới
+        await _db.ProjectPermissions.Where(p => p.ProjectId == id && p.UserId == userId).ExecuteDeleteAsync(ct);
 
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == id, ct);
         await _notifications.CreateAsync(

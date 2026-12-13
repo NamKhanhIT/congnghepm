@@ -18,6 +18,11 @@ DELETE FROM task_status_history  WHERE task_id   IN (SELECT id FROM tasks    WHE
 DELETE FROM tasks                WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM');
 DELETE FROM sprints              WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM');
 DELETE FROM project_members      WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM');
+-- Repository GitHub đã kết nối (nếu có) cũng phải xoá trước khi xoá dự án
+DELETE FROM github_commits       WHERE repository_id IN (SELECT id FROM github_repositories WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM'));
+DELETE FROM github_pushes        WHERE repository_id IN (SELECT id FROM github_repositories WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM'));
+DELETE FROM github_deliveries    WHERE repository_id IN (SELECT id FROM github_repositories WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM'));
+DELETE FROM github_repositories  WHERE project_id IN (SELECT id FROM projects WHERE code = 'CNPM');
 DELETE FROM projects             WHERE code = 'CNPM';
 DELETE FROM workspace_members    WHERE workspace_id IN (SELECT id FROM workspaces WHERE name = 'Nhóm CNPM - K19');
 DELETE FROM workspaces           WHERE name = 'Nhóm CNPM - K19';
@@ -59,7 +64,7 @@ INSERT INTO projects (id, workspace_id, code, name, description, next_task_numbe
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'CNPM',
  'Xây dựng web app quản lý dự án cho nhóm học tập',
  'Hệ thống quản lý không gian làm việc, dự án, công việc, sprint và tích hợp GitHub cho nhóm CNPM khoá 19.',
- 13, '11111111-1111-4111-8111-111111111111', now() - interval '100 days', now());
+ 14, '11111111-1111-4111-8111-111111111111', now() - interval '100 days', now());
 
 INSERT INTO project_members (project_id, workspace_id, user_id, role, joined_at) VALUES
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111', 'manager', now() - interval '100 days'),
@@ -71,10 +76,10 @@ INSERT INTO project_permissions (project_id, user_id, permission, granted, grant
 -- Sỹ Mao: được đổi trạng thái và gán sprint
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'task.sprint',      true,  '11111111-1111-4111-8111-111111111111', now() - interval '40 days'),
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'project.export',  true,  '11111111-1111-4111-8111-111111111111', now() - interval '40 days'),
--- Hữu Quyền: không được xoá việc, không được mời
+-- Hữu Quyền: không được xoá việc, không được mời, được tạo sprint
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '33333333-3333-4333-8333-333333333333', 'task.delete',     false, '11111111-1111-4111-8111-111111111111', now() - interval '35 days'),
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '33333333-3333-4333-8333-333333333333', 'member.invite',   false, '11111111-1111-4111-8111-111111111111', now() - interval '35 days'),
-('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '33333333-3333-4333-8333-333333333333', 'sprint.manage',   true,  '11111111-1111-4111-8111-111111111111', now() - interval '35 days');
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '33333333-3333-4333-8333-333333333333', 'sprint.create',   true,  '11111111-1111-4111-8111-111111111111', now() - interval '35 days');
 
 -- 6. Sprint
 INSERT INTO sprints (id, project_id, name, goal, start_date, end_date, status, created_at, updated_at) VALUES

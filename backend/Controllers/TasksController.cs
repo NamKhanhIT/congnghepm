@@ -16,6 +16,8 @@ public class TasksController : ControllerBase
 {
     private static readonly string[] Statuses = ["todo", "doing", "review", "done"];
     private static readonly string[] Priorities = ["low", "medium", "high"];
+    private static readonly string[] ItemTypes = ["story", "task", "bug"];
+    private static readonly int[] StoryPointValues = [0, 1, 2, 3, 5, 8, 13, 21];
 
     private readonly AppDbContext _db;
     private readonly AccessService _access;
@@ -44,7 +46,8 @@ public class TasksController : ControllerBase
         await _access.RequireProjectMemberAsync(projectId, userId, ct);
 
         page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        // Bảng Kanban cần lấy đủ việc của dự án nên cho tối đa 500
+        pageSize = Math.Clamp(pageSize, 1, 500);
 
         var query = _db.Tasks.AsNoTracking().Where(t => t.ProjectId == projectId);
         if (!string.IsNullOrEmpty(status)) query = query.Where(t => t.Status == status);
@@ -55,13 +58,15 @@ public class TasksController : ControllerBase
 
         var total = await query.CountAsync(ct);
         var rows = await query
-            .OrderBy(t => t.Number)
+            .OrderBy(t => t.BacklogRank ?? t.Number)
+            .ThenBy(t => t.Number)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(t => new TaskDto(
                 t.Id, t.ProjectId, t.SprintId, t.Number, "", t.Title, t.Description,
                 t.Status, t.Priority, t.AssigneeId, t.AssigneeMembership!.User!.FullName, t.CreatedBy,
-                t.DueAt, t.CompletedAt, t.CreatedAt, t.UpdatedAt, t.Version))
+                t.DueAt, t.CompletedAt, t.CreatedAt, t.UpdatedAt, t.Version,
+                t.StoryPoints, t.ItemType, t.BacklogRank))
             .ToListAsync(ct);
 
         var code = await _db.Projects.AsNoTracking()
@@ -94,7 +99,8 @@ public class TasksController : ControllerBase
 
         var total = await query.CountAsync(ct);
         var rows = await query
-            .OrderByDescending(x => x.Task.Status == "done")
+            // Việc chưa xong lên trước, việc đã xong xuống cuối
+            .OrderBy(x => x.Task.Status == "done")
             .ThenBy(x => x.Task.DueAt ?? DateTimeOffset.MaxValue)
             .ThenBy(x => x.Task.Number)
             .Skip((page - 1) * pageSize)
@@ -104,7 +110,8 @@ public class TasksController : ControllerBase
                     x.Task.Id, x.Task.ProjectId, x.Task.SprintId, x.Task.Number, "",
                     x.Task.Title, x.Task.Description, x.Task.Status, x.Task.Priority,
                     x.Task.AssigneeId, "", x.Task.CreatedBy, x.Task.DueAt, x.Task.CompletedAt,
-                    x.Task.CreatedAt, x.Task.UpdatedAt, x.Task.Version),
+                    x.Task.CreatedAt, x.Task.UpdatedAt, x.Task.Version,
+                    x.Task.StoryPoints, x.Task.ItemType, x.Task.BacklogRank),
                 x.ProjectCode, x.ProjectName))
             .ToListAsync(ct);
 
@@ -158,10 +165,31 @@ public class TasksController : ControllerBase
         if (request.DueAt is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
             throw ApiException.Forbidden("Bạn không có quyền đặt hạn chót cho công việc.");
 
+        var itemType = request.ItemType is null ? "task"
+            : NormalizeItemType(request.ItemType)
+              ?? throw ApiException.BadRequest("INVALID_ITEM_TYPE", "Loại công việc phải là story, task hoặc bug.");
+        ValidateStoryPoints(request.StoryPoints);
+
+        // Tạo thẳng vào sprint thì cần quyền gán sprint và sprint chưa kết thúc
+        if (request.SprintId is not null)
+        {
+            if (!await _access.HasPermissionAsync(projectId, userId, member.Role, "sprint.assign", ct)
+                && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.sprint", ct))
+                throw ApiException.Forbidden("Bạn không có quyền đưa công việc vào Sprint.");
+            var sprint = await _db.Sprints.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SprintId, ct);
+            if (sprint is null || sprint.ProjectId != projectId)
+                throw ApiException.BadRequest("SPRINT_NOT_IN_PROJECT", "Sprint phải thuộc cùng dự án với task.");
+            if (sprint.Status == "completed")
+                throw ApiException.Conflict("SPRINT_COMPLETED", "Sprint đã kết thúc, không thêm việc được nữa.");
+        }
+
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
         // Cấp số task
         var number = await NextTaskNumberAsync(projectId, ct);
+
+        // Việc mới nằm cuối backlog
+        var maxRank = await _db.Tasks.Where(t => t.ProjectId == projectId).MaxAsync(t => (int?)(t.BacklogRank ?? t.Number), ct) ?? 0;
 
         var project = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
         var task = new TaskItem
@@ -174,7 +202,11 @@ public class TasksController : ControllerBase
             Status = "todo",
             AssigneeId = request.AssigneeId,
             CreatedBy = userId,
-            DueAt = request.DueAt?.ToUniversalTime()
+            DueAt = request.DueAt?.ToUniversalTime(),
+            StoryPoints = request.StoryPoints,
+            ItemType = itemType,
+            BacklogRank = maxRank + 1,
+            SprintId = request.SprintId
         };
         _db.Tasks.Add(task);
         await _db.SaveChangesAsync(ct);
@@ -219,16 +251,22 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<TaskDto>> Update(Guid id, [FromBody] UpdateTaskRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        var task = await _db.Tasks.Include(t => t.AssigneeMembership).ThenInclude(m => m!.User).FirstOrDefaultAsync(t => t.Id == id, ct);
+        // Đọc không theo dõi để lần SaveChanges sau (thông báo) không ghi đè task bỏ qua version
+        var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
         if (task is null) throw ApiException.NotFound("Không tìm thấy task.");
         var member = await _access.RequireProjectMemberAsync(task.ProjectId, userId, ct);
-        var isManager = member.Role == "manager";
 
-        // Kiểm tra quyền sửa
-        var canEditAny = await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.editAll", ct);
-        var isOwn = task.CreatedBy == userId || task.AssigneeId == userId;
-        if (!canEditAny && !isOwn && !await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.edit", ct))
-            throw ApiException.Forbidden("Bạn không có quyền sửa công việc này.");
+        // Sửa nội dung: có quyền sửa mọi việc, hoặc là việc của mình và có quyền sửa
+        var touchesContent = request.Title is not null || request.Description is not null
+            || request.StoryPoints is not null || request.ClearStoryPoints || request.ItemType is not null;
+        if (touchesContent)
+        {
+            var canEditAny = await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.editAll", ct);
+            var isOwn = task.CreatedBy == userId || task.AssigneeId == userId;
+            var canEdit = await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.edit", ct);
+            if (!canEditAny && !(isOwn && canEdit))
+                throw ApiException.Forbidden("Bạn không có quyền sửa công việc này.");
+        }
 
         // Kiểm tra quyền phân công, ưu tiên, hạn chót
         var touchesManagerFields =
@@ -251,6 +289,15 @@ public class TasksController : ControllerBase
             task.Title = title;
         }
         if (request.Description is not null) task.Description = request.Description.Trim();
+        if (request.ItemType is not null)
+            task.ItemType = NormalizeItemType(request.ItemType)
+                ?? throw ApiException.BadRequest("INVALID_ITEM_TYPE", "Loại công việc phải là story, task hoặc bug.");
+        if (request.ClearStoryPoints) task.StoryPoints = null;
+        else if (request.StoryPoints is not null)
+        {
+            ValidateStoryPoints(request.StoryPoints);
+            task.StoryPoints = request.StoryPoints;
+        }
         if (request.Priority is not null)
         {
             var priority = request.Priority.Trim().ToLowerInvariant();
@@ -279,6 +326,8 @@ public class TasksController : ControllerBase
                 .SetProperty(t => t.Priority, task.Priority)
                 .SetProperty(t => t.AssigneeId, task.AssigneeId)
                 .SetProperty(t => t.DueAt, task.DueAt)
+                .SetProperty(t => t.StoryPoints, task.StoryPoints)
+                .SetProperty(t => t.ItemType, task.ItemType)
                 .SetProperty(t => t.UpdatedAt, DateTimeOffset.UtcNow)
                 .SetProperty(t => t.Version, t => t.Version + 1), ct);
 
@@ -335,6 +384,14 @@ public class TasksController : ControllerBase
 
         // Kiểm tra quyền đổi trạng thái
         await RequirePermissionAsync(task.ProjectId, userId, member.Role, "task.changeStatus", ct);
+
+        // Việc đã giao cho người khác thì chỉ người phụ trách, người sửa được mọi việc
+        // hoặc người duyệt (ở bước duyệt) mới được kéo
+        if (task.AssigneeId is not null && task.AssigneeId != userId
+            && !await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.editAll", ct)
+            && !(RequiresManager(current, next)
+                 && await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.approve", ct)))
+            throw ApiException.Forbidden("Chỉ người phụ trách mới đổi được trạng thái công việc này.");
 
         // Kiểm tra quyền duyệt
         if (RequiresManager(current, next) && !await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.approve", ct))
@@ -397,6 +454,62 @@ public class TasksController : ControllerBase
         return Ok(ToDto(updated, code, updated.AssigneeMembership?.User?.FullName));
     }
 
+    [HttpDelete("tasks/{id:guid}")]
+    // Xoá công việc (xoá luôn lịch sử, nhắc việc, minh chứng của việc đó)
+    public async Task<ActionResult> Delete(Guid id, [FromServices] FileStorageService storage, CancellationToken ct)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (task is null) throw ApiException.NotFound("Không tìm thấy task.");
+        await _access.RequirePermissionAsync(task.ProjectId, userId, "task.delete", ct);
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await _db.TaskStatusHistories.Where(h => h.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.TaskCommits.Where(c => c.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.ReminderDeliveries.Where(d => d.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.TaskReminders.Where(r => r.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.TaskAttachments.Where(a => a.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.Notifications.Where(n => n.TargetKind == "task" && n.TargetId == id).ExecuteDeleteAsync(ct);
+        await _db.Tasks.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+
+        // Xoá thư mục minh chứng sau khi DB đã xoá xong
+        storage.DeleteFolder(FileStorageService.TaskFolder(task.ProjectId, id));
+        return NoContent();
+    }
+
+    [HttpPut("projects/{projectId:guid}/backlog/order")]
+    // Sắp lại thứ tự backlog theo danh sách id gửi lên
+    public async Task<ActionResult> ReorderBacklog(Guid projectId, [FromBody] ReorderBacklogRequest request, CancellationToken ct)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        await _access.RequireAnyPermissionAsync(projectId, userId, ct, "task.priority", "sprint.assign", "task.sprint");
+
+        var ids = request.TaskIds?.Distinct().ToList() ?? [];
+        if (ids.Count == 0) return NoContent();
+
+        var found = await _db.Tasks.Where(t => t.ProjectId == projectId && ids.Contains(t.Id)).CountAsync(ct);
+        if (found != ids.Count)
+            throw ApiException.BadRequest("TASK_NOT_IN_PROJECT", "Có công việc không thuộc dự án này.");
+
+        // Giữ các việc được sắp ở đúng các vị trí cũ của chúng, chỉ đổi thứ tự bên trong
+        var ranks = await _db.Tasks.Where(t => ids.Contains(t.Id))
+            .Select(t => t.BacklogRank ?? t.Number)
+            .OrderBy(r => r)
+            .ToListAsync(ct);
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        for (var i = 0; i < ids.Count; i++)
+        {
+            var taskId = ids[i];
+            var rank = ranks[i];
+            await _db.Tasks.Where(t => t.Id == taskId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.BacklogRank, rank), ct);
+        }
+        await tx.CommitAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("tasks/{id:guid}/history")]
     public async Task<ActionResult<IReadOnlyList<TaskStatusHistoryDto>>> History(Guid id, CancellationToken ct)
     {
@@ -428,6 +541,19 @@ public class TasksController : ControllerBase
             throw ApiException.Forbidden($"Bạn không có quyền “{permission}” trong dự án này.");
     }
 
+    private static string? NormalizeItemType(string? value)
+    {
+        if (value is null) return null;
+        var type = value.Trim().ToLowerInvariant();
+        return ItemTypes.Contains(type) ? type : null;
+    }
+
+    private static void ValidateStoryPoints(int? points)
+    {
+        if (points is not null && !StoryPointValues.Contains(points.Value))
+            throw ApiException.BadRequest("INVALID_STORY_POINTS", "Story point phải là 0, 1, 2, 3, 5, 8, 13 hoặc 21.");
+    }
+
     private static string StatusLabel(string status) => status switch
     {
         "todo" => "Chưa làm",
@@ -442,8 +568,11 @@ public class TasksController : ControllerBase
     {
         var connection = _db.Database.GetDbConnection();
         await using var command = connection.CreateCommand();
+        // Lấy số lớn hơn cả bộ đếm lẫn số lớn nhất đang có (phòng khi dữ liệu mẫu lệch bộ đếm)
         command.CommandText =
-            "UPDATE projects SET next_task_number = next_task_number + 1 WHERE id = @id RETURNING next_task_number - 1";
+            "UPDATE projects SET next_task_number = GREATEST(next_task_number, " +
+            "(SELECT COALESCE(MAX(number), 0) + 1 FROM tasks WHERE project_id = @id)) + 1 " +
+            "WHERE id = @id RETURNING next_task_number - 1";
         var id = command.CreateParameter();
         id.ParameterName = "@id";
         id.Value = projectId;
@@ -475,5 +604,10 @@ public class TasksController : ControllerBase
     private static TaskDto ToDto(TaskItem task, string projectCode, string? assigneeName) => new(
         task.Id, task.ProjectId, task.SprintId, task.Number, $"{projectCode}-{task.Number}",
         task.Title, task.Description, task.Status, task.Priority, task.AssigneeId, assigneeName,
-        task.CreatedBy, task.DueAt, task.CompletedAt, task.CreatedAt, task.UpdatedAt, task.Version);
+        task.CreatedBy, task.DueAt, task.CompletedAt, task.CreatedAt, task.UpdatedAt, task.Version,
+        task.StoryPoints, task.ItemType, task.BacklogRank);
+
+    // Dùng chung cho SprintsController
+    internal static TaskDto ToTaskDto(TaskItem task, string projectCode, string? assigneeName)
+        => ToDto(task, projectCode, assigneeName);
 }

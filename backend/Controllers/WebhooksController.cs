@@ -113,9 +113,9 @@ public class WebhooksController : ControllerBase
                 payload.Before ?? "", payload.After ?? "", payload.Forced, payload.Deleted, commits, ct);
             return Ok(new { ok = true, commitsSaved = saved, linksCreated = links });
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
         {
-            // Chặn xử lý trùng
+            // Chặn xử lý trùng (chỉ khi trùng khoá; lỗi khác để middleware báo ra)
             _logger.LogInformation("Webhook {DeliveryId} đã được xử lý bởi request khác.", deliveryId);
             return Ok(new { ok = true, duplicate = true });
         }

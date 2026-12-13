@@ -36,7 +36,7 @@ public class GitHubController : ControllerBase
     public async Task<ActionResult<GitHubRepositoryDto>> GetRepository(Guid projectId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectMemberAsync(projectId, userId, ct);
+        await _access.RequirePermissionAsync(projectId, userId, "github.view", ct);
 
         var repo = await _db.GitHubRepositories.AsNoTracking().FirstOrDefaultAsync(r => r.ProjectId == projectId, ct);
         if (repo is null) throw ApiException.NotFound("Dự án chưa kết nối repository GitHub.");
@@ -47,7 +47,7 @@ public class GitHubController : ControllerBase
     public async Task<ActionResult<GitHubRepositoryDto>> Connect(Guid projectId, [FromBody] ConnectGitHubRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(projectId, userId, ct);
+        await _access.RequireAnyPermissionAsync(projectId, userId, ct, "github.connect", "project.github");
 
         var client = _githubClient;
         var verified = await client.GetRepositoryAsync(request.InstallationId, request.RepositoryId, ct);
@@ -85,7 +85,7 @@ public class GitHubController : ControllerBase
     public async Task<IActionResult> Disconnect(Guid projectId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(projectId, userId, ct);
+        await _access.RequireAnyPermissionAsync(projectId, userId, ct, "github.connect", "project.github");
 
         var repo = await _db.GitHubRepositories.FirstOrDefaultAsync(r => r.ProjectId == projectId, ct);
         if (repo is null) throw ApiException.NotFound("Dự án chưa kết nối repository GitHub.");
@@ -100,7 +100,7 @@ public class GitHubController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<GitHubCommitDto>>> Commits(Guid projectId, [FromQuery] bool unlinked = false, [FromQuery] int page = 1, CancellationToken ct = default)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectMemberAsync(projectId, userId, ct);
+        await _access.RequirePermissionAsync(projectId, userId, "github.view", ct);
 
         page = Math.Max(1, page);
         var query = _db.GitHubCommits.AsNoTracking().Where(c => c.ProjectId == projectId);
@@ -141,7 +141,7 @@ public class GitHubController : ControllerBase
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
         var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == taskId, ct);
         if (task is null) throw ApiException.NotFound("Không tìm thấy task.");
-        await _access.RequireProjectManagerAsync(task.ProjectId, userId, ct);
+        await _access.RequirePermissionAsync(task.ProjectId, userId, "github.linkCommit", ct);
 
         var commit = await _db.GitHubCommits.AsNoTracking().FirstOrDefaultAsync(c => c.Id == request.CommitId, ct);
         if (commit is null) throw ApiException.NotFound("Không tìm thấy commit.");

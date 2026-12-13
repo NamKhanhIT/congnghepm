@@ -39,6 +39,19 @@ public class AccessService
         return member;
     }
 
+    // Yêu cầu có ít nhất một trong các quyền (ma trận có vài quyền trùng nghĩa)
+    public async Task<ProjectMember> RequireAnyPermissionAsync(
+        Guid projectId, Guid userId, CancellationToken ct, params string[] permissions)
+    {
+        var member = await RequireProjectMemberAsync(projectId, userId, ct);
+        foreach (var permission in permissions)
+        {
+            if (await HasPermissionAsync(projectId, userId, member.Role, permission, ct))
+                return member;
+        }
+        throw ApiException.Forbidden($"Bạn không có quyền “{Describe(permissions[0])}” trong dự án này.");
+    }
+
     // Kiểm tra một quyền
     public async Task<bool> HasPermissionAsync(
         Guid projectId, Guid userId, string role, string permission, CancellationToken ct = default)

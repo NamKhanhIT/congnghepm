@@ -20,6 +20,10 @@ public class TaskItem
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public int Version { get; set; } = 1;
+    // Sprint 5: điểm, loại, thứ tự backlog
+    public int? StoryPoints { get; set; }
+    public string ItemType { get; set; } = "task";
+    public int? BacklogRank { get; set; }
 
     public ICollection<TaskStatusHistory> StatusHistory { get; set; } = new List<TaskStatusHistory>();
     public ICollection<TaskCommit> TaskCommits { get; set; } = new List<TaskCommit>();
