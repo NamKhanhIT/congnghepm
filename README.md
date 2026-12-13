@@ -1,28 +1,52 @@
-# Hệ thống quản lý dự án
+# Đồ án CNPM: Hệ thống quản lý dự án (Nhóm 8)
 
-Quản lý không gian làm việc, dự án, công việc (task), sprint, thành viên và tích hợp GitHub.
+Đây là đồ án môn Công nghệ phần mềm của nhóm 8. Tụi mình làm một web quản lý dự án theo kiểu Scrum: có không gian làm việc, dự án, công việc (task), bảng Kanban, sprint, backlog, phân quyền thành viên, lời mời, nhắc việc, minh chứng và kết nối GitHub.
 
-- `frontend/`: Next.js 16 (App Router) + React 19, giao diện tái sử dụng từ dự án Văn phòng thông minh.
-- `backend/`: ASP.NET Core Web API (.NET 10) + EF Core 10 + Npgsql, dùng Controllers.
-- `database/`: schema PostgreSQL (14 bảng) và hướng dẫn áp dụng.
-- `scripts/`: bộ kiểm thử API tự động và công cụ chẩn đoán.
+Nhóm làm theo sprint, mỗi sprint một nhóm chức năng:
 
-## Nhánh và quy trình Git
+- Sprint 1: đăng ký, đăng nhập, không gian làm việc, dự án.
+- Sprint 2: công việc, bảng Kanban, lịch sử trạng thái.
+- Sprint 3: sprint, thành viên, phân quyền, lời mời, GitHub.
+- Sprint 4: nhắc việc, hạn chót, minh chứng (file đính kèm), hồ sơ, trang quản trị.
+- Sprint 5: story point, loại việc (user story / công việc / lỗi), sắp thứ tự backlog, sửa và xoá sprint, kết thúc sprint thì chuyển việc dở sang sprint sau, velocity, xoá công việc.
 
-- `main`: bản ổn định, **không đẩy trực tiếp** — chỉ merge từ `develop` qua Pull Request có duyệt.
-- `develop`: nhánh tích hợp, các dev đẩy vào đây.
+## Công nghệ
 
-Chi tiết cho dev mới (clone, commit, tạo PR, quy tắc bảo mật) xem [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md).
+- Frontend: Next.js 16 + React 19 (thư mục `frontend/`).
+- Backend: ASP.NET Core Web API .NET 10, EF Core 10, Npgsql (thư mục `backend/`).
+- Database: PostgreSQL, 24 bảng, tạo bằng các file SQL trong `database/`.
+- `backend-basic/`: bản backend viết lại thật đơn giản, chỉ CRUD bằng LINQ, để học và giải thích khi vấn đáp. Xem `backend-basic/README.md`.
+- `scripts/`: script PowerShell nạp dữ liệu mẫu và chạy kiểm thử API.
 
-## Chạy trên máy
+Luồng chạy cơ bản: trình duyệt gọi `/api/...` trên Next.js, file `frontend/app/api/[...path]/route.js` chuyển tiếp sang backend ở cổng 5052, Controller xử lý, EF Core đọc ghi PostgreSQL rồi trả JSON về.
 
-Cần Node.js 20+ và .NET SDK 10. Mở hai terminal.
+## Cài đặt và chạy trên máy
 
-### 1. Cơ sở dữ liệu
+Cần cài: Node.js 20 trở lên, .NET SDK 10, PostgreSQL (bản 16 hay 18 đều chạy được).
 
-PostgreSQL phải chạy và database `quanlyduan_dev` phải có schema. Xem `database/README.md`.
+### 1. Tạo database
 
-Tạo role ứng dụng và cấp quyền (chạy một lần, bằng superuser):
+Tạo database `quanlyduan_dev`, rồi chạy lần lượt các file trong `database/` bằng pgAdmin (Query Tool) hoặc psql:
+
+```
+001_init.sql       14 bảng gốc
+002_sprint3.sql    sprint, phân quyền, lời mời, GitHub
+003_seed_demo.sql  dữ liệu mẫu (3 tài khoản, 1 dự án, 4 sprint)
+004_admin.sql      quản trị hệ thống, tài khoản admin
+005_sprint4.sql    nhắc việc, hạn chót
+006_sprint5.sql    story point, loại việc, thứ tự backlog, velocity
+```
+
+Ví dụ với psql (chạy ở thư mục gốc repo, đổi đường dẫn cho đúng bản PostgreSQL trên máy):
+
+```powershell
+$psql = 'C:/Program Files/PostgreSQL/18/bin/psql.exe'
+& $psql -h 127.0.0.1 -U postgres -d quanlyduan_dev -v ON_ERROR_STOP=1 -f .\database\006_sprint5.sql
+```
+
+File 004, 005, 006 chạy lại nhiều lần cũng không sao. Muốn nạp lại dữ liệu mẫu thì chạy `scripts/seed-demo-sql.ps1`.
+
+Backend không nên chạy bằng tài khoản postgres. Mình tạo role riêng `qlda_app` (chạy một lần bằng superuser):
 
 ```sql
 CREATE ROLE qlda_app LOGIN PASSWORD 'doi-mat-khau-cua-ban';
@@ -33,9 +57,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO qlda_app;
 ```
 
-### 2. Backend
+Xem bảng ở đâu: trong pgAdmin mở `quanlyduan_dev` > Schemas > public > Tables, chuột phải vào bảng chọn View/Edit Data.
 
-Chuỗi kết nối nằm trong User Secrets, không có trong mã nguồn:
+### 2. Chạy backend
+
+Chuỗi kết nối để trong User Secrets nên không bị đẩy lên GitHub:
 
 ```powershell
 cd backend
@@ -43,15 +69,9 @@ dotnet user-secrets set "ConnectionStrings:Default" "Host=127.0.0.1;Port=5432;Da
 dotnet run
 ```
 
-Backend chạy ở `http://localhost:5052`. Kiểm tra sống: `http://localhost:5052/api/health`; kiểm tra sẵn sàng kết nối database: `http://localhost:5052/api/health/ready`.
+Backend chạy ở `http://localhost:5052`. Mở `http://localhost:5052/api/health` thấy trả về là được.
 
-Nếu `dotnet --list-sdks` chưa có .NET 10, máy hiện tại có thể dùng SDK trong dự án Văn phòng thông minh:
-
-```powershell
-& 'E:/Jobs/ApplicationForWorkspaceUBND/backend-dotnet/.tools/dotnet/dotnet.exe' run
-```
-
-### 3. Frontend
+### 3. Chạy frontend
 
 ```powershell
 cd frontend
@@ -59,85 +79,53 @@ npm install
 npm run dev
 ```
 
-Mở `http://127.0.0.1:3000`. Request `/api/...` được proxy qua `app/api/[...path]/route.js` tới backend. Nếu backend chạy ở địa chỉ khác, đặt biến `BACKEND_URL` trước `npm run dev` hoặc `npm run build`.
+Mở `http://127.0.0.1:3000`. Nếu backend chạy ở địa chỉ khác thì đặt biến `BACKEND_URL` trước khi chạy.
 
-## Dữ liệu mẫu (demo)
+## Tài khoản demo
 
-Có sẵn một bộ dữ liệu mẫu đầy đủ để mở app lên là thấy ngay: 3 tài khoản, 1 không gian làm việc, 1 dự án, 4 sprint, 13 công việc ở nhiều trạng thái, ma trận phân quyền có ghi đè, thông báo, nhắc việc, lời mời và minh chứng.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo-sql.ps1
-```
-
-Script đọc mật khẩu database từ User Secrets của backend nên không cần khai báo lại. Chạy lại nhiều lần vẫn an toàn (dữ liệu demo cũ bị thay thế).
-
-Đăng nhập bằng một trong ba tài khoản, mật khẩu chung `Demo@2026!`:
+Mật khẩu chung: `Demo@2026!`
 
 | Email | Họ tên | Vai trò |
 | --- | --- | --- |
-| `namkhanh@cnpm.vn` | Nguyễn Nam Khánh | Trưởng dự án (chủ không gian) |
+| `namkhanh@cnpm.vn` | Nguyễn Nam Khánh | Trưởng dự án |
 | `symao@cnpm.vn` | Nguyễn Sỹ Mao | Thành viên |
 | `huuquyen@cnpm.vn` | Nguyễn Hữu Quyền | Thành viên |
-
-Nếu bạn thấy `password authentication failed` khi dùng `psql` trực tiếp, đó là do tệp `pgpass.conf` của PostgreSQL ghi đè biến `PGPASSWORD`. Thêm `PGPASSWORDFILE=NUL` trước lệnh `psql`, hoặc dùng script trên.
-
-## Quản trị hệ thống
-
-Từ bản giao diện mới có thêm khu **Quản trị hệ thống** tại `/quan-tri` (sidebar riêng tông navy). Cần chạy `database/004_admin.sql` bằng superuser trước (xem `database/README.md`). Đăng nhập `admin@cnpm.vn` / `Demo@2026!`, vào mục "Quản trị hệ thống" ở chân thanh bên rồi nhập lại mật khẩu để mở chế độ quản trị (tự tắt sau 30 phút).
-
-Các module: Tổng quan · Tài khoản (cấp tài khoản kèm mật khẩu tạm, nhập CSV, khoá/mở khoá, đặt lại mật khẩu, đăng xuất mọi thiết bị) · Không gian & dự án (chỉ siêu dữ liệu, chuyển quyền chủ) · Thông báo hệ thống (banner/chuông, có lịch) · Tình trạng hệ thống · Nhật ký kiểm toán · Bảo mật & đăng nhập.
-
-Quản trị viên **không** mặc nhiên là thành viên dự án nào và API quản trị không trả về nội dung công việc.
-
-## Giao diện
-
-- Font: Be Vietnam Pro (UI, `@fontsource`), Newsreader (tiêu đề) và JetBrains Mono (mã công việc) qua `next/font/google` — cần mạng khi `npm run dev`/`build` lần đầu để tải và tự host.
-- Biểu tượng: Phosphor Icons (MIT) nạp sẵn trong `components/Sprite.mjs`.
-- Trang đăng nhập dùng hoạt ảnh Lottie `public/lottie/sprint-board.json`, phát bằng `lottie-web` 5.12.2 nạp từ cdnjs (chỉ trên màn hình ≥ 960px). Muốn đổi sang hoạt ảnh tải từ LottieFiles, đặt file `.json` vào `public/lottie/` và sửa `ANIMATION_SRC` trong `components/LoginLottie.jsx`.
-
-## Kiểm thử
-
-Bộ kiểm thử tự động gọi trực tiếp API backend (58 ca): đăng ký, đăng nhập, CSRF, kiểm tra Origin, không gian làm việc, dự án, đánh số task nguyên tử, chuyển trạng thái Kanban, vòng đời sprint, phân quyền thành viên, đăng xuất.
-
-```powershell
-# Backend phải đang chạy
-powershell -ExecutionPolicy Bypass -File .\scripts\e2e-api-test.ps1
-```
-
-Kiểm thử theo Sprint: `e2e-sprint2-test.ps1`, `e2e-sprint3-test.ps1`, `e2e-sprint4-test.ps1`. Script Sprint 4 (nhắc gần hạn/quá hạn/chu kỳ không gửi trùng, whitelist & quyền tệp, avatar) cần backend chạy ở môi trường Development và đã chạy `database/005_sprint4.sql`.
-
-## Tài liệu
-
-- [`docs/HUONG_DAN_CODE_SP1-4.md`](docs/HUONG_DAN_CODE_SP1-4.md) — giải thích kiến trúc và code Sprint 1–4.
-- [`docs/HUONG_DAN_FRONTEND.md`](docs/HUONG_DAN_FRONTEND.md) — giải thích code frontend (trang, component, tiện ích, CSS).
-- [`docs/sprint4/SPEC_SPRINT4.md`](docs/sprint4/SPEC_SPRINT4.md) — đặc tả Sprint 4 (nhắc việc, minh chứng, hồ sơ).
-
-## Kiểm tra trước khi tạo PR
-
-```powershell
-dotnet restore .\backend\QuanLyDuAn.Api.csproj
-dotnet build .\backend\QuanLyDuAn.Api.csproj --configuration Release --no-restore
-Push-Location .\frontend
-npm ci
-npm run build
-Pop-Location
-```
-
-CI tự động chạy các bước build backend và frontend trong `.github/workflows/ci.yml` cho `main`, `develop` và Pull Request.
-
-## Bảo mật
-
-- Phiên đăng nhập: cookie `qlda_session` HttpOnly.
-- CSRF: cookie `qlda_csrf` đọc được từ JavaScript, gửi kèm qua header `X-CSRF-Token`; backend kiểm tra hash trong phiên.
-- Mọi request ghi đều được kiểm tra Origin (so khớp host của request hoặc `App:PublicOrigins`).
-- Webhook GitHub không dùng phiên nên bỏ qua kiểm tra CSRF.
-- Không có secret nào trong mã nguồn; mật khẩu database nằm trong User Secrets.
+| `admin@cnpm.vn` | Quản trị hệ thống | Admin (trang `/quan-tri`) |
 
 ## Cấu trúc backend
 
-- `Controllers/`: nhận yêu cầu và trả kết quả API.
-- `Models/`: đối tượng dữ liệu.
-- `Data/AppDbContext.cs`: DbContext, ánh xạ tên cột `snake_case` theo convention PostgreSQL.
-- `Services/`: nghiệp vụ (phiên, phân quyền, GitHub).
+- `Controllers/`: nhận request, kiểm tra quyền, trả kết quả.
+- `Models/`: class ánh xạ với bảng trong database.
+- `Data/AppDbContext.cs`: DbContext, tự đổi tên cột sang kiểu `snake_case` của PostgreSQL.
+- `Services/`: phần nghiệp vụ dùng chung (phiên đăng nhập, phân quyền, GitHub, nhắc việc, lưu file).
 - `DTOs/`: dữ liệu API nhận vào và trả ra.
-- `Middleware/SessionMiddleware.cs`: nạp phiên từ cookie vào `HttpContext.User`.
+
+Bảo mật: đăng nhập bằng cookie phiên `qlda_session` (HttpOnly), chống CSRF bằng cookie `qlda_csrf` gửi kèm header `X-CSRF-Token`, mọi request ghi đều kiểm tra Origin. Không để mật khẩu hay secret trong code.
+
+## Làm việc với Git
+
+- `main`: bản ổn định, chỉ merge từ `develop` qua Pull Request có người duyệt.
+- `develop`: nhánh chung, mọi người đẩy code vào đây.
+- Làm tính năng lớn thì tách nhánh riêng, ví dụ `sprint-5`, xong mới gộp vào `develop`.
+
+Mỗi lần ngồi code:
+
+```powershell
+git checkout develop
+git pull origin develop
+git checkout -b ten-nhanh-moi
+# sửa code rồi commit
+git add .
+git commit -m "feat(sprint-5): mo ta ngan"
+git push -u origin ten-nhanh-moi
+```
+
+## Kiểm tra trước khi đẩy code
+
+```powershell
+dotnet build .\backend\QuanLyDuAn.Api.csproj
+cd frontend
+npm run build
+```
+
+Kiểm thử API (backend phải đang chạy): `scripts/e2e-api-test.ps1`, `e2e-sprint2-test.ps1`, `e2e-sprint3-test.ps1`, `e2e-sprint4-test.ps1`. GitHub Actions (`.github/workflows/ci.yml`) cũng tự build backend và frontend mỗi lần đẩy lên `main`, `develop` hoặc mở Pull Request.
