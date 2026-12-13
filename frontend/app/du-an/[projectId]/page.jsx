@@ -27,6 +27,9 @@ import {
   initials,
   priorityMeta,
   statusMeta,
+  itemTypeMeta,
+  ITEM_TYPES,
+  STORY_POINTS,
   TASK_PRIORITIES,
   TASK_STATUSES,
 } from '../../../lib/constants.mjs';
@@ -45,6 +48,7 @@ const VIEWS = [
 const viewFromParam = (value) => VIEWS.find((v) => v.param === value || v.value === value)?.value ?? null;
 
 const EMPTY_FILTERS = { status: '', assignee: '', priority: '', sprint: '', q: '' };
+const EMPTY_TASK_FORM = { title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '', itemType: 'task', storyPoints: '', sprintId: '' };
 
 export default function ProjectPage({ params }) {
   const router = useRouter();
@@ -83,10 +87,12 @@ export default function ProjectPage({ params }) {
     setStarred(readStars().includes(projectId));
   }, [projectId]);
   const [loadingData, setLoadingData] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [openTaskId, setOpenTaskId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showSprint, setShowSprint] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '' });
+  const [form, setForm] = useState(EMPTY_TASK_FORM);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [sprintForm, setSprintForm] = useState({ name: '', goal: '', startDate: '', endDate: '' });
   const [showInvite, setShowInvite] = useState(false);
   const [inviteKey, setInviteKey] = useState(0);
@@ -112,11 +118,12 @@ export default function ProjectPage({ params }) {
 
   const load = useCallback(async () => {
     setLoadingData(true);
+    setLoadError('');
     try {
       const [projectDto, memberRows, taskRows, sprintRows] = await Promise.all([
         api.get(`/projects/${projectId}`),
         api.get(`/projects/${projectId}/members`),
-        api.get(`/projects/${projectId}/tasks?pageSize=100`),
+        api.get(`/projects/${projectId}/tasks?pageSize=500`),
         api.get(`/projects/${projectId}/sprints`),
       ]);
       setProject(projectDto);
@@ -152,6 +159,7 @@ export default function ProjectPage({ params }) {
         router.replace('/dang-nhap');
         return;
       }
+      setLoadError(error.message || 'Không tải được dữ liệu dự án.');
       push(error.message, 'err');
     } finally {
       setLoadingData(false);
@@ -201,16 +209,23 @@ export default function ProjectPage({ params }) {
     return () => { active = false; };
   }, [openTaskId, tasks]);
 
-  const canManage = project?.role === 'manager';
-  const can = (key) => canManage || Boolean(myPerms[key]);
+  // Đổi task thì bỏ hộp xác nhận xoá
+  useEffect(() => { setConfirmDelete(false); }, [openTaskId]);
 
-  // Quyền minh chứng
-  const canUploadEvidence = project?.role === 'manager' || project?.role === 'member';
+  const canManage = project?.role === 'manager';
+  // Quyền lấy từ ma trận phân quyền; chưa tải được thì dựa theo vai trò
+  const permsLoaded = Object.keys(myPerms).length > 0;
+  const can = (key) => (permsLoaded ? Boolean(myPerms[key]) : canManage);
+  const canApprove = can('task.approve');
+  const canRename = can('project.rename') || can('project.update');
+  const canOpenSettings = canRename || can('workspace.moveProject') || can('project.delete');
+  const canPlanSprint = can('sprint.assign') || can('task.sprint');
+  const canConnectGitHub = can('github.connect') || can('project.github');
 
   // Trạng thái có thể chuyển
   const nextStatuses = useMemo(
-    () => (openTask ? allowedTransitions(openTask.status, canManage) : []),
-    [openTask, canManage],
+    () => (openTask ? allowedTransitions(openTask.status, canApprove) : []),
+    [openTask, canApprove],
   );
 
   // Lọc công việc
@@ -253,16 +268,22 @@ export default function ProjectPage({ params }) {
     if (!form.title.trim()) return push('Tiêu đề công việc không được để trống.', 'warn');
     setBusy(true);
     try {
-      const body = { title: form.title.trim(), description: form.description.trim() };
-      // Chỉ trưởng dự án gửi ưu tiên, người phụ trách, hạn chót
-      if (canManage) {
+      const body = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        itemType: form.itemType,
+        storyPoints: form.storyPoints === '' ? null : Number(form.storyPoints),
+      };
+      // Chỉ gửi những trường mình có quyền đặt
+      if (can('task.priority')) {
         body.priority = form.priority;
-        body.assigneeId = form.assigneeId || null;
         body.dueAt = form.dueAt ? fromVnLocalISO(form.dueAt) : null;
       }
+      if (can('task.assign')) body.assigneeId = form.assigneeId || null;
+      if (canPlanSprint && form.sprintId) body.sprintId = form.sprintId;
       const created = await api.post(`/projects/${projectId}/tasks`, body);
       setTasks((current) => [...current, created]);
-      setForm({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '' });
+      setForm(EMPTY_TASK_FORM);
       setShowCreate(false);
       push(`Đã tạo ${created.code}`, 'ok');
     } catch (error) {
@@ -304,19 +325,71 @@ export default function ProjectPage({ params }) {
     }
   };
 
-  const completeSprint = async (sprint) => {
+  // Kết thúc sprint, việc chưa xong chuyển sang sprint khác hoặc về backlog
+  const completeSprint = async (sprint, moveToSprintId) => {
     const remaining = tasks.filter((task) => task.sprintId === sprint.id && task.status !== 'done');
     try {
-      await api.post(`/sprints/${sprint.id}/complete`);
+      await api.post(`/sprints/${sprint.id}/complete`, { moveToSprintId: moveToSprintId || null });
+      const target = moveToSprintId ? (sprints.find((item) => item.id === moveToSprintId)?.name ?? 'sprint mới') : 'Backlog';
       push(
         remaining.length > 0
-          ? `Đã kết thúc sprint. ${remaining.length} việc chưa xong vẫn được giữ lại để chuyển sang sprint sau.`
+          ? `Đã kết thúc sprint. ${remaining.length} việc chưa xong đã chuyển sang ${target}.`
           : 'Đã kết thúc sprint',
         'ok',
       );
       load();
     } catch (error) {
       push(error.message, 'err');
+    }
+  };
+
+  const updateSprint = async (sprint, values) => {
+    try {
+      const updated = await api.patch(`/sprints/${sprint.id}`, values);
+      setSprints((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      push('Đã lưu sprint', 'ok');
+      return true;
+    } catch (error) {
+      push(error.message, 'err');
+      return false;
+    }
+  };
+
+  const deleteSprint = async (sprint) => {
+    try {
+      await api.delete(`/sprints/${sprint.id}`);
+      push(`Đã xoá ${sprint.name}, công việc trong sprint đã về Backlog`, 'ok');
+      load();
+    } catch (error) {
+      push(error.message, 'err');
+    }
+  };
+
+  // Đổi thứ tự backlog: gửi lại toàn bộ danh sách id theo thứ tự mới
+  const reorderBacklog = async (orderedIds) => {
+    const rank = new Map(orderedIds.map((id, index) => [id, index]));
+    setTasks((current) => [...current].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)));
+    try {
+      await api.put(`/projects/${projectId}/backlog/order`, { taskIds: orderedIds });
+      load();
+    } catch (error) {
+      push(error.message, 'err');
+      load();
+    }
+  };
+
+  const deleteTask = async (task) => {
+    setBusy(true);
+    try {
+      await api.delete(`/tasks/${task.id}`);
+      setTasks((current) => current.filter((item) => item.id !== task.id));
+      setOpenTaskId(null);
+      setConfirmDelete(false);
+      push(`Đã xoá ${task.code}`, 'ok');
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -398,6 +471,8 @@ export default function ProjectPage({ params }) {
       priority: task.priority,
       assigneeId: task.assigneeId ?? '',
       dueAt: task.dueAt ? toVnLocalISO(task.dueAt) : '',
+      itemType: task.itemType ?? 'task',
+      storyPoints: task.storyPoints ?? '',
     });
   };
 
@@ -410,18 +485,31 @@ export default function ProjectPage({ params }) {
     setBusy(true);
     setEditError('');
     try {
-      const body = {
-        title: editForm.title.trim(),
-        description: editForm.description.trim(),
-        version: openTask.version,
-      };
-      // Chỉ trưởng dự án sửa ưu tiên, người phụ trách, hạn chót
-      if (canManage) {
-        body.priority = editForm.priority;
-        body.assigneeId = editForm.assigneeId || null;
-        body.clearAssignee = !editForm.assigneeId;
-        body.dueAt = editForm.dueAt ? fromVnLocalISO(editForm.dueAt) : null;
-        body.clearDueDate = !editForm.dueAt;
+      // Chỉ gửi trường nào thật sự thay đổi, để không bị chặn quyền ở trường mình không sửa
+      const body = { version: openTask.version };
+      const title = editForm.title.trim();
+      const description = editForm.description.trim();
+      if (title !== openTask.title) body.title = title;
+      if (description !== (openTask.description ?? '')) body.description = description;
+      if (editForm.itemType !== (openTask.itemType ?? 'task')) body.itemType = editForm.itemType;
+      const points = editForm.storyPoints === '' ? null : Number(editForm.storyPoints);
+      if (points !== (openTask.storyPoints ?? null)) {
+        if (points === null) body.clearStoryPoints = true;
+        else body.storyPoints = points;
+      }
+      if (editForm.priority !== openTask.priority) body.priority = editForm.priority;
+      if ((editForm.assigneeId || null) !== (openTask.assigneeId ?? null)) {
+        if (editForm.assigneeId) body.assigneeId = editForm.assigneeId;
+        else body.clearAssignee = true;
+      }
+      const oldDue = openTask.dueAt ? toVnLocalISO(openTask.dueAt) : '';
+      if (editForm.dueAt !== oldDue) {
+        if (editForm.dueAt) body.dueAt = fromVnLocalISO(editForm.dueAt);
+        else body.clearDueDate = true;
+      }
+      if (Object.keys(body).length === 1) {
+        setEditForm(null);
+        return;
       }
       const updated = await api.patch(`/tasks/${openTask.id}`, body);
       setTasks((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -435,6 +523,34 @@ export default function ProjectPage({ params }) {
     }
   };
 
+  const [repoForm, setRepoForm] = useState({ installationId: '', repositoryId: '' });
+
+  const connectRepo = async () => {
+    const installationId = Number(repoForm.installationId);
+    const repositoryId = Number(repoForm.repositoryId);
+    if (!installationId || !repositoryId) return push('Cần nhập Installation ID và Repository ID.', 'warn');
+    setBusy(true);
+    try {
+      setRepository(await api.post(`/projects/${projectId}/github`, { installationId, repositoryId }));
+      setRepoForm({ installationId: '', repositoryId: '' });
+      push('Đã kết nối repository', 'ok');
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnectRepo = async () => {
+    try {
+      await api.delete(`/projects/${projectId}/github`);
+      setRepository((current) => (current ? { ...current, status: 'disconnected' } : current));
+      push('Đã ngắt kết nối repository', 'ok');
+    } catch (error) {
+      push(error.message, 'err');
+    }
+  };
+
   const loadCommits = async () => {
     try {
       setCommits(await api.get(`/projects/${projectId}/github/commits?unlinked=true`));
@@ -442,6 +558,12 @@ export default function ProjectPage({ params }) {
       push(error.message, 'err');
     }
   };
+
+  // Mở tab GitHub thì tự tải commit
+  useEffect(() => {
+    if (view !== 'github' || !repository) return;
+    api.get(`/projects/${projectId}/github/commits?unlinked=true`).then(setCommits).catch(() => setCommits([]));
+  }, [view, repository, projectId]);
 
   const linkCommit = async (taskId, commitId) => {
     try {
@@ -452,6 +574,21 @@ export default function ProjectPage({ params }) {
       push(error.message, 'err');
     }
   };
+
+  if (!sessionLoading && !loadingData && !project && loadError) {
+    return (
+      <Shell crumbs={[{ label: 'Dự án', href: '/du-an' }]} createVariant="secondary">
+        <section className="card">
+          <div className="statebox">
+            <div className="ei"><Icon name="alert" size="lg" /></div>
+            <h3>Không tải được dự án</h3>
+            <p>{loadError}</p>
+            <button className="btn btn-p" onClick={load}><Icon name="refresh" size="sm" /> Thử lại</button>
+          </div>
+        </section>
+      </Shell>
+    );
+  }
 
   if (sessionLoading || loadingData || !project) {
     return (
@@ -483,7 +620,7 @@ export default function ProjectPage({ params }) {
             {activeSprint ? (
               <span className="badge b-ok" title={activeSprint.goal || ''}><span className="dot" /> {activeSprint.name} · {sprintRemaining(activeSprint.endDate)}</span>
             ) : <span className="badge b-neu">Chưa có sprint đang chạy</span>}
-            {canManage && reviewCount > 0 ? (
+            {canApprove && reviewCount > 0 ? (
               <button type="button" className="badge b-warn as-btn" onClick={() => { setView('kanban'); setFilters({ ...EMPTY_FILTERS, status: 'review' }); }}>
                 Chờ duyệt ({reviewCount})
               </button>
@@ -507,7 +644,7 @@ export default function ProjectPage({ params }) {
               title={starred ? 'Bỏ gắn sao' : 'Gắn sao để hiện ở thanh bên'} onClick={() => setStarred(toggleStar(projectId).includes(projectId))}>
               <Icon name={starred ? 'star-fill' : 'star'} size="sm" />
             </button>
-            {canManage ? (
+            {canOpenSettings ? (
               <button className="btn btn-sm" onClick={() => setShowSettings((value) => !value)}>
                 <Icon name="settings" size="sm" /> Cài đặt dự án
               </button>
@@ -542,10 +679,11 @@ export default function ProjectPage({ params }) {
         <ProjectReports project={project} tasks={tasks} members={members} sprints={sprints} />
       ) : null}
 
-      {showSettings && canManage ? (
+      {showSettings && canOpenSettings ? (
         <section className="card" ref={settingsRef}>
           <div className="card-h"><div className="card-t"><Icon name="settings" /> Tuỳ biến dự án</div></div>
           <div className="card-b col g16">
+            {canRename ? (<>
             <div className="fgrid">
               <div className="field">
                 <label className="lbl" htmlFor="pr-name">Tên dự án<span className="req">*</span></label>
@@ -578,18 +716,14 @@ export default function ProjectPage({ params }) {
               </div>
             </div>
             <div className="row g8 wrap">
-              <button
-                className="btn btn-p"
-                onClick={() => {
-                  setEditProject({ name: project.name, description: project.description ?? '' });
-                  saveProject();
-                }}
-              >
+              <button className="btn btn-p" disabled={!editProject} onClick={saveProject}>
                 <Icon name="check" size="sm" /> Lưu thay đổi
               </button>
               <button className="btn" onClick={() => setShowSettings(false)}>Đóng</button>
             </div>
+            </>) : null}
 
+            {can('workspace.moveProject') ? (<>
             <hr className="sep" />
 
             <div className="col g12">
@@ -629,7 +763,9 @@ export default function ProjectPage({ params }) {
                 </button>
               </div>
             </div>
+            </>) : null}
 
+            {can('project.delete') ? (<>
             <hr className="sep" />
 
             <div className="col g12">
@@ -653,6 +789,7 @@ export default function ProjectPage({ params }) {
                 </button>
               </div>
             </div>
+            </>) : null}
           </div>
         </section>
       ) : null}
@@ -671,14 +808,27 @@ export default function ProjectPage({ params }) {
                 <textarea id="t-desc" className="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
               <div className="field">
+                <label className="lbl" htmlFor="t-type">Loại</label>
+                <select id="t-type" className="select" value={form.itemType} onChange={(e) => setForm({ ...form, itemType: e.target.value })}>
+                  {ITEM_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label className="lbl" htmlFor="t-points">Story point</label>
+                <select id="t-points" className="select" value={form.storyPoints} onChange={(e) => setForm({ ...form, storyPoints: e.target.value })}>
+                  <option value="">Chưa ước lượng</option>
+                  {STORY_POINTS.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </div>
+              <div className="field">
                 <label className="lbl" htmlFor="t-pri">Ưu tiên</label>
-                <select id="t-pri" className="select" value={form.priority} disabled={!canManage} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+                <select id="t-pri" className="select" value={form.priority} disabled={!can('task.priority')} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
                   {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label className="lbl" htmlFor="t-assignee">Người phụ trách</label>
-                <select id="t-assignee" className="select" value={form.assigneeId} disabled={!canManage} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+                <select id="t-assignee" className="select" value={form.assigneeId} disabled={!can('task.assign')} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
                   <option value="">Chưa giao</option>
                   {members.map((member) => (
                     <option key={member.userId} value={member.userId}>{member.fullName}</option>
@@ -690,12 +840,23 @@ export default function ProjectPage({ params }) {
                 <DateTimeField
                   id="t-due"
                   value={form.dueAt}
-                  disabled={!canManage}
+                  disabled={!can('task.priority')}
                   onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
                 />
               </div>
-              {!canManage ? (
-                <p className="hint field full">Chỉ trưởng dự án mới đặt được ưu tiên, người phụ trách và hạn chót.</p>
+              {canPlanSprint ? (
+                <div className="field full">
+                  <label className="lbl" htmlFor="t-sprint">Đưa vào sprint</label>
+                  <select id="t-sprint" className="select" value={form.sprintId} onChange={(e) => setForm({ ...form, sprintId: e.target.value })}>
+                    <option value="">Để trong Backlog</option>
+                    {sprints.filter((sprint) => sprint.status !== 'completed').map((sprint) => (
+                      <option key={sprint.id} value={sprint.id}>{sprint.name}{sprint.status === 'active' ? ' (đang chạy)' : ''}</option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              {!can('task.priority') || !can('task.assign') ? (
+                <p className="hint field full">Bạn chưa được cấp quyền đặt ưu tiên, hạn chót hoặc người phụ trách. Các ô đó để mặc định.</p>
               ) : null}
             </div>
           </div>
@@ -753,7 +914,7 @@ export default function ProjectPage({ params }) {
         ) : (
           <TaskBoard
             tasks={filteredTasks}
-            canManage={canManage}
+            canApprove={canApprove}
             onStatusChange={changeStatus}
             onOpen={(task) => setOpenTaskId(task.id)}
             onCreate={() => setShowCreate(true)}
@@ -775,7 +936,7 @@ export default function ProjectPage({ params }) {
               <table className="dt">
                 <thead>
                   <tr>
-                    <th>Mã</th><th>Công việc</th><th>Người phụ trách</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn</th><th>Sprint</th>
+                    <th>Mã</th><th>Loại</th><th>Công việc</th><th>Điểm</th><th>Người phụ trách</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn</th><th>Sprint</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -783,15 +944,18 @@ export default function ProjectPage({ params }) {
                     const meta = statusMeta(task.status);
                     const priority = priorityMeta(task.priority);
                     const due = dueMeta(task.dueAt, task.status);
+                    const type = itemTypeMeta(task.itemType);
                     return (
                       <tr key={task.id}>
                         <td className="nw"><span className="mono">{task.code}</span></td>
+                        <td className="nw"><span className={`badge ${type.badge}`}><Icon name={type.icon} size="sm" /> {type.label}</span></td>
                         <td className="main">
                           <button type="button" className="btn btn-sm btn-g" style={{ padding: 0, justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
                             <span className="strong ell">{task.title}</span>
                           </button>
                           <div className="sub clamp2">{task.description || 'Chưa có mô tả.'}</div>
                         </td>
+                        <td className="nw num">{task.storyPoints ?? <span className="muted">—</span>}</td>
                         <td className="nw">
                           {task.assigneeName ? (
                             <span className="person">
@@ -818,7 +982,15 @@ export default function ProjectPage({ params }) {
         <SprintPlanner
           sprints={sprints}
           tasks={tasks}
-          canManage={canManage}
+          perms={{
+            create: can('sprint.create'),
+            edit: can('sprint.edit'),
+            remove: can('sprint.delete'),
+            start: can('sprint.start'),
+            complete: can('sprint.complete'),
+            assign: canPlanSprint,
+            reorder: canPlanSprint || can('task.priority'),
+          }}
           busy={busy}
           sprintForm={sprintForm}
           setSprintForm={setSprintForm}
@@ -827,6 +999,9 @@ export default function ProjectPage({ params }) {
           onCreate={createSprint}
           onStart={startSprint}
           onComplete={completeSprint}
+          onUpdate={updateSprint}
+          onDelete={deleteSprint}
+          onReorder={reorderBacklog}
           onAssign={assignSprint}
           onOpenTask={setOpenTaskId}
         />
@@ -851,7 +1026,7 @@ export default function ProjectPage({ params }) {
                       <span className={`badge ${member.role === 'manager' ? 'b-info' : 'b-neu'}`}>
                         {member.role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}
                       </span>
-                      {canManage ? (
+                      {can('member.remove') && member.userId !== user?.id ? (
                         <button className="btn btn-sm btn-do" onClick={() => removeMember(member)}>Gỡ</button>
                       ) : null}
                     </div>
@@ -861,7 +1036,7 @@ export default function ProjectPage({ params }) {
             </div>
           </section>
 
-          {canManage ? (
+          {can('member.invite') ? (
             <section className="card">
               <div className="card-h"><div className="card-t"><Icon name="user-plus" /> Mời thành viên</div></div>
               <div className="card-b col g12">
@@ -876,7 +1051,7 @@ export default function ProjectPage({ params }) {
             </section>
           ) : null}
 
-          {canManage ? (
+          {can('member.invite') ? (
             <section className="card">
               <div className="card-h"><div className="card-t"><Icon name="mail" /> Lời mời đã gửi</div></div>
               <div className="card-b">
@@ -891,7 +1066,7 @@ export default function ProjectPage({ params }) {
         <section className="card">
           <div className="card-h"><div className="card-t"><Icon name="shield" /> Phân quyền thành viên</div></div>
           <div className="card-b">
-            <PermissionMatrix projectId={projectId} canManage={canManage} />
+            <PermissionMatrix projectId={projectId} canManage={can('member.managePermissions')} />
           </div>
         </section>
       ) : null}
@@ -908,14 +1083,31 @@ export default function ProjectPage({ params }) {
                 <>
                   <a className="strong" href={repository.htmlUrl} target="_blank" rel="noreferrer noopener">{repository.fullName}</a>
                   <div className="small muted">Installation #{repository.installationId} · Repository #{repository.githubRepositoryId}</div>
+                  {canConnectGitHub && repository.status === 'connected' ? (
+                    <div><button className="btn btn-sm btn-do" onClick={disconnectRepo}>Ngắt kết nối</button></div>
+                  ) : null}
                 </>
               ) : (
                 <div className="statebox">
                   <div className="ei"><Icon name="plug" size="lg" /></div>
                   <h3>Chưa liên kết repository</h3>
-                  <p>Liên kết để commit có mã task (ví dụ DA-007) được tự động gắn vào công việc.</p>
+                  <p>Liên kết để commit có mã task (ví dụ {project.code}-7) được tự động gắn vào công việc.</p>
                 </div>
               )}
+              {canConnectGitHub && (!repository || repository.status !== 'connected') ? (
+                <div className="col g8">
+                  <p className="hint">
+                    Cài GitHub App vào repository, rồi nhập Installation ID và Repository ID. Máy chủ sẽ hỏi GitHub để kiểm tra trước khi lưu.
+                  </p>
+                  <div className="row g8 wrap">
+                    <input className="input" style={{ width: 180 }} inputMode="numeric" aria-label="Installation ID" placeholder="Installation ID"
+                      value={repoForm.installationId} onChange={(e) => setRepoForm({ ...repoForm, installationId: e.target.value.replace(/\D/g, '') })} />
+                    <input className="input" style={{ width: 180 }} inputMode="numeric" aria-label="Repository ID" placeholder="Repository ID"
+                      value={repoForm.repositoryId} onChange={(e) => setRepoForm({ ...repoForm, repositoryId: e.target.value.replace(/\D/g, '') })} />
+                    <button className="btn btn-p" disabled={busy} onClick={connectRepo}><Icon name="link" size="sm" /> Kết nối</button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </section>
 
@@ -944,6 +1136,8 @@ export default function ProjectPage({ params }) {
                       <div className="c">
                         {commit.linked ? (
                           <span className="badge b-ok">Đã liên kết</span>
+                        ) : !can('github.linkCommit') ? (
+                          <span className="badge b-neu">Chưa liên kết</span>
                         ) : (
                           <select
                             className="select"
@@ -987,6 +1181,10 @@ export default function ProjectPage({ params }) {
             </div>
             <div className="drawer-b">
               <div className="kv">
+                <dt>Loại</dt>
+                <dd><span className={`badge ${itemTypeMeta(openTask.itemType).badge}`}><Icon name={itemTypeMeta(openTask.itemType).icon} size="sm" /> {itemTypeMeta(openTask.itemType).label}</span></dd>
+                <dt>Story point</dt>
+                <dd className="num">{openTask.storyPoints ?? 'Chưa ước lượng'}</dd>
                 <dt>Trạng thái</dt>
                 <dd><span className={`badge ${statusMeta(openTask.status).badge}`}>{statusMeta(openTask.status).label}</span></dd>
                 <dt>Ưu tiên</dt>
@@ -1014,7 +1212,7 @@ export default function ProjectPage({ params }) {
                   <p className="hint">
                     {openTask.status === 'done'
                       ? 'Công việc đã hoàn thành, không mở lại được trong phạm vi MVP.'
-                      : 'Bạn không có quyền chuyển trạng thái từ bước này. Chỉ trưởng dự án mới xác nhận hoàn thành hoặc trả lại.'}
+                      : 'Bạn không có quyền chuyển trạng thái từ bước này. Chỉ người có quyền duyệt mới xác nhận hoàn thành hoặc trả lại.'}
                   </p>
                 ) : (
                   <div className="moveto">
@@ -1057,12 +1255,25 @@ export default function ProjectPage({ params }) {
                     </div>
                     <div className="fgrid">
                       <div className="field">
+                        <label className="lbl" htmlFor="e-type">Loại</label>
+                        <select id="e-type" className="select" value={editForm.itemType} onChange={(e) => setEditForm({ ...editForm, itemType: e.target.value })}>
+                          {ITEM_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label className="lbl" htmlFor="e-points">Story point</label>
+                        <select id="e-points" className="select" value={editForm.storyPoints} onChange={(e) => setEditForm({ ...editForm, storyPoints: e.target.value })}>
+                          <option value="">Chưa ước lượng</option>
+                          {STORY_POINTS.map((value) => <option key={value} value={value}>{value}</option>)}
+                        </select>
+                      </div>
+                      <div className="field">
                         <label className="lbl" htmlFor="e-pri">Ưu tiên</label>
                         <select
                           id="e-pri"
                           className="select"
                           value={editForm.priority}
-                          disabled={!canManage}
+                          disabled={!can('task.priority')}
                           onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
                         >
                           {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -1074,7 +1285,7 @@ export default function ProjectPage({ params }) {
                           id="e-assignee"
                           className="select"
                           value={editForm.assigneeId}
-                          disabled={!canManage}
+                          disabled={!can('task.assign')}
                           onChange={(e) => setEditForm({ ...editForm, assigneeId: e.target.value })}
                         >
                           <option value="">Chưa giao</option>
@@ -1088,13 +1299,13 @@ export default function ProjectPage({ params }) {
                         <DateTimeField
                           id="e-due"
                           value={editForm.dueAt}
-                          disabled={!canManage}
+                          disabled={!can('task.priority')}
                           onChange={(e) => setEditForm({ ...editForm, dueAt: e.target.value })}
                         />
                       </div>
                     </div>
-                    {!canManage ? (
-                      <p className="hint">Chỉ trưởng dự án mới đổi được ưu tiên, người phụ trách và hạn chót.</p>
+                    {!can('task.priority') || !can('task.assign') ? (
+                      <p className="hint">Bạn chưa được cấp quyền đổi ưu tiên, hạn chót hoặc người phụ trách.</p>
                     ) : null}
                     <div className="row g8">
                       <button className="btn btn-p" disabled={busy} onClick={saveEdit}>Lưu thay đổi</button>
@@ -1109,8 +1320,8 @@ export default function ProjectPage({ params }) {
               <div ref={evidenceRef} tabIndex={-1} className="ev-anchor" aria-label="Minh chứng">
               <EvidencePanel
                 taskId={openTask.id}
-                canUpload={openTask.status !== 'done' && canUploadEvidence}
-                canDelete={canManage}
+                canUpload={openTask.status !== 'done' && can('attachment.upload')}
+                canDelete={can('attachment.delete')}
                 onChanged={load}
               />
               </div>
@@ -1118,6 +1329,32 @@ export default function ProjectPage({ params }) {
               <hr className="sep" />
 
               <ReminderPanel taskId={openTask.id} disabled={openTask.status === 'done'} />
+
+              {can('task.delete') ? (
+                <>
+                  <hr className="sep" />
+                  <div className="col g8">
+                    <div className="lbl">Xoá công việc</div>
+                    {confirmDelete ? (
+                      <div className="col g8">
+                        <p className="small">
+                          Xoá <span className="mono strong">{openTask.code}</span> sẽ xoá luôn minh chứng, nhắc việc, lịch sử và liên kết commit của nó. Không khôi phục được.
+                        </p>
+                        <div className="row g8">
+                          <button className="btn btn-d" disabled={busy} onClick={() => deleteTask(openTask)}>
+                            <Icon name="trash" size="sm" /> Xoá hẳn
+                          </button>
+                          <button className="btn" onClick={() => setConfirmDelete(false)}>Hủy</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div><button className="btn btn-sm btn-do" onClick={() => setConfirmDelete(true)}>
+                        <Icon name="trash" size="sm" /> Xoá công việc
+                      </button></div>
+                    )}
+                  </div>
+                </>
+              ) : null}
 
               <hr className="sep" />
 

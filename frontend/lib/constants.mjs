@@ -12,6 +12,18 @@ export const TASK_PRIORITIES = [
   { value: 'low', label: 'Thấp', cls: 'pri-low' },
 ];
 
+// Sprint 5: loại công việc và thang story point (Fibonacci)
+export const ITEM_TYPES = [
+  { value: 'story', label: 'User story', icon: 'book', badge: 'b-info' },
+  { value: 'task', label: 'Công việc', icon: 'tasks', badge: 'b-neu' },
+  { value: 'bug', label: 'Lỗi', icon: 'warn', badge: 'b-bad' },
+];
+export const STORY_POINTS = [0, 1, 2, 3, 5, 8, 13, 21];
+
+export function itemTypeMeta(value) {
+  return ITEM_TYPES.find((t) => t.value === value) ?? ITEM_TYPES[1];
+}
+
 export const PROJECT_ROLES = [
   { value: 'manager', label: 'Trưởng dự án' },
   { value: 'member', label: 'Thành viên' },

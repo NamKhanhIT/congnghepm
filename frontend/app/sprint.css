@@ -172,3 +172,17 @@
 .sp-tbl th,.sp-tbl td{padding:10px 8px}
 .sp-tbl .sp-move{max-width:132px}
 .sp-title{min-width:160px}
+
+/* Sprint 5: xác nhận xoá, sắp backlog, velocity */
+.sp-figs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.sp-confirm{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--bad-line);background:var(--bad-bg);border-radius:var(--r-sm)}
+.sp-order{display:flex;flex-direction:column;gap:2px;flex:none}
+.vel{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.vel li{display:grid;grid-template-columns:140px minmax(0,1fr) 64px;align-items:center;gap:12px}
+.vel-bars{display:flex;flex-direction:column;gap:3px}
+.vel-bar{display:block;height:8px;border-radius:4px;min-width:2px}
+.vel-c{background:var(--line)}
+.vel-d{background:var(--st-done,#2E7D4F)}
+.vel-key{display:flex;align-items:center;gap:6px;margin-top:12px}
+.vel-sw{display:inline-block;width:12px;height:8px;border-radius:2px}
+@media (max-width:760px){.sp-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.vel li{grid-template-columns:90px minmax(0,1fr) 56px}}

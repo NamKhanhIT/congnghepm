@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { Icon } from './Icon.jsx';
-import { allowedTransitions, dueMeta, priorityMeta, statusMeta, avatarClass, initials } from '../lib/constants.mjs';
+import { allowedTransitions, dueMeta, itemTypeMeta, priorityMeta, statusMeta, avatarClass, initials } from '../lib/constants.mjs';
 import { useToast } from './ToastProvider.jsx';
 
 const COLUMNS = ['todo', 'doing', 'review', 'done'];
 
 /* Bảng Kanban */
-export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, onCreate }) {
+export default function TaskBoard({ tasks, canApprove, onStatusChange, onOpen, onCreate }) {
   const { push } = useToast();
   const [dragId, setDragId] = useState(null);
   const [overColumn, setOverColumn] = useState(null);
@@ -57,17 +57,27 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
               const due = dueMeta(task.dueAt, task.status);
               const priority = priorityMeta(task.priority);
               // Trạng thái có thể chuyển
-              const targets = allowedTransitions(task.status, canManage);
+              const targets = allowedTransitions(task.status, canApprove);
+              const type = itemTypeMeta(task.itemType);
               return (
                 <article
                   key={task.id}
                   className={`kcard${task.status === 'done' ? '' : due.cls.includes('bad') ? ' late' : ''}${dragId === task.id ? ' dragging' : ''}`}
                   draggable
-                  onDragStart={() => setDragId(task.id)}
+                  onDragStart={(event) => {
+                    // Firefox chỉ cho kéo khi có dữ liệu trong dataTransfer
+                    event.dataTransfer.setData('text/plain', task.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    setDragId(task.id);
+                  }}
                   onDragEnd={() => { setDragId(null); setOverColumn(null); }}
                 >
                   <div className="kmeta">
-                    <span className={`pri ${priority.cls}`}>{priority.label}</span>
+                    <span className="row g6">
+                      <span className={`pri ${priority.cls}`}>{priority.label}</span>
+                      <span className={`badge ${type.badge}`} title={type.label}><Icon name={type.icon} size="sm" /></span>
+                      {task.storyPoints != null ? <span className="badge b-neu num" title="Story point">{task.storyPoints} điểm</span> : null}
+                    </span>
                     <span className="kcode">{task.code}</span>
                   </div>
                   <button type="button" className="kt" onClick={() => onOpen(task)}>{task.title}</button>

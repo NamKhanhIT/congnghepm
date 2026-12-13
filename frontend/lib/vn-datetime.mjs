@@ -25,7 +25,8 @@ export function toVnLocalISO(value){const p=localParts(value);return p?`${p.day}
 export function fromVnLocalISO(text){
   const p=localParts(text);
   if(!p)return null;
-  const millis=Date.parse(`${p.day}T${p.time}:00Z`);
+  // Giờ nhập là giờ Việt Nam nên gắn +07:00 (trước đây gắn Z làm hạn chót lệch 7 tiếng mỗi lần lưu)
+  const millis=Date.parse(`${p.day}T${p.time}:00+07:00`);
   return Number.isFinite(millis)?new Date(millis).toISOString():null;
 }
 export function vnWallMillis(value){const p=localParts(value);return p?Date.parse(p.day+'T'+p.time+':00Z'):NaN;}

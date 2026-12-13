@@ -575,7 +575,7 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 @media (max-width:760px){.m-search{display:inline-flex!important}}
 .li .due{white-space:normal}
 
-/* Hai khung (nhập văn bản AI) */
+/* Bố cục hai khung */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .pane-tabs{display:none}
 @media (max-width:1180px){.split{grid-template-columns:minmax(0,1fr)}}
@@ -617,7 +617,6 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .ng-task{--gc:#1D5FB8;--gbg:#EEF4FD;--gline:#D3E2F7;--gcd:#8DB8F2}
 .ng-doc{--gc:#0A6671;--gbg:#E8F5F6;--gline:#C6E4E6;--gcd:#7FD0D6}
 .ng-ops{--gc:#5B3E96;--gbg:#F3EFFA;--gline:#E0D6F2;--gcd:#C3AEF0}
-.ng-ai{--gc:#9A4A12;--gbg:#FCF1E8;--gline:#F0D7C2;--gcd:#F2B68A}
 .ng-me{--gc:#46576B;--gbg:#F1F4F8;--gline:#DFE5ED;--gcd:#B8C8DF}
 .navwrap{gap:8px}
 .navgrp{border-radius:12px;padding:2px 6px 6px;background:var(--gbg);border:1px solid var(--gline);display:flex;flex-direction:column;gap:2px}
@@ -701,19 +700,6 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .tbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line-soft)}
 .qchips{display:flex;gap:6px;flex-wrap:wrap}
 
-/* AI */
-.ai-tag{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#8A4310;background:#FCF1E8;border:1px solid #F0D7C2;border-radius:999px;padding:2px 9px;white-space:nowrap;line-height:1.5}
-.ai-tag .ic{width:14px;height:14px}
-.ai-card{background:#FFFBF7;border:1px solid #F0D7C2;border-radius:var(--r-lg);min-width:0}
-.ai-card .card-h{border-bottom-color:#F3E2D3}
-.ai-card .card-t .ic{color:#9A4A12}
-.ai-note{font-size:13px;color:#7A4A26;background:#FCF1E8;border-radius:8px;padding:8px 12px;display:flex;gap:8px;align-items:flex-start}
-.ai-note .ic{width:16px;height:16px;flex:none;margin-top:2px}
-.ai-list{display:flex;flex-direction:column;gap:6px;margin:0;padding-left:18px;list-style:disc}
-.ai-list li{line-height:1.5}
-.ai-sug{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
-.ai-fc{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 10px;padding:8px 0;border-top:1px solid var(--line-soft)}
-.ai-fc:first-child{border-top:0}
 .st-ok{color:var(--ok)}.st-check{color:var(--warn)}.st-miss{color:var(--bad)}
 .chat{display:flex;flex-direction:column;gap:14px}
 .msg{max-width:min(760px,92%);padding:12px 16px;border-radius:14px;line-height:1.55;font-size:15px}
@@ -785,8 +771,6 @@ a.li:hover,button.li:hover,.li.click:hover{background:var(--primary-50)}
 .app.fs-125 .page{zoom:1.25}
 .app.dense .dt td{padding-top:7px;padding-bottom:7px}
 .app.dense .li{min-height:44px;padding-top:8px;padding-bottom:8px}
-.app .ai-list{list-style:disc}.app .ai-list li::marker{color:#9A4A12}
-.app .ai-list{padding-left:20px}
 .pfh .badge,.set-row .tag-open{white-space:normal;height:auto;min-height:26px;padding-top:3px;padding-bottom:3px;line-height:1.35}
 .preview-hdr .brand-org{color:var(--navy-800)}.preview-hdr .brand-app{color:var(--navy-900)}.preview-hdr .brand-prov{color:var(--ink-3)}
 .preview-hdr .emblem{background:transparent;border-color:var(--line-strong);color:var(--ink-4)}
