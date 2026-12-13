@@ -1,0 +1,222 @@
+# Gọi thử API bản rút gọn. Mở bằng VS Code (extension REST Client) hoặc Visual Studio, bấm "Send Request".
+# Nên chạy lần lượt từ trên xuống vì các request sau dùng id lấy từ request trước.
+
+@host = http://localhost:5060
+@khanh = 11111111-1111-4111-8111-111111111111
+@mao = 22222222-2222-4222-8222-222222222222
+@quyen = 33333333-3333-4333-8333-333333333333
+@workspace = aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+@cnpm = bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb
+
+### ===== DỰ ÁN =====
+
+### Thiếu header -> 401
+GET {{host}}/api/projects
+
+### Dự án của Nam Khánh
+GET {{host}}/api/projects
+X-User-Id: {{khanh}}
+
+### Chi tiết dự án CNPM
+GET {{host}}/api/projects/{{cnpm}}
+X-User-Id: {{khanh}}
+
+### Tạo dự án thử
+# @name newProject
+POST {{host}}/api/projects
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "workspaceId": "{{workspace}}", "code": "DEMO", "name": "Dự án demo", "description": "Tạo bằng backend-basic" }
+
+###
+@projectId = {{newProject.response.body.id}}
+
+### Sửa dự án
+PUT {{host}}/api/projects/{{projectId}}
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "name": "Dự án demo (đã sửa)", "description": "Mô tả mới" }
+
+### ===== CÔNG VIỆC =====
+
+### Tạo công việc
+# @name newTask
+POST {{host}}/api/projects/{{projectId}}/tasks
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "title": "Làm trang đăng nhập", "priority": "high", "assigneeId": "{{khanh}}", "dueAt": "2026-12-31T17:00:00+07:00" }
+
+###
+@taskId = {{newTask.response.body.id}}
+
+### Danh sách công việc (lọc theo trạng thái)
+GET {{host}}/api/projects/{{projectId}}/tasks?status=todo
+X-User-Id: {{khanh}}
+
+### Chi tiết công việc
+GET {{host}}/api/tasks/{{taskId}}
+X-User-Id: {{khanh}}
+
+### Sửa công việc
+PUT {{host}}/api/tasks/{{taskId}}
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "title": "Làm trang đăng nhập + đăng ký", "description": "Có kiểm tra email", "priority": "medium", "assigneeId": "{{khanh}}", "dueAt": "2026-12-31T17:00:00+07:00" }
+
+### ===== KANBAN =====
+
+### Bảng kanban 4 cột
+GET {{host}}/api/projects/{{projectId}}/kanban
+X-User-Id: {{khanh}}
+
+### Kéo thẻ: todo -> doing
+PUT {{host}}/api/tasks/{{taskId}}/move
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "status": "doing" }
+
+### Kéo thẻ: doing -> review
+PUT {{host}}/api/tasks/{{taskId}}/move
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "status": "review" }
+
+### Kéo thẻ: review -> done
+PUT {{host}}/api/tasks/{{taskId}}/move
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "status": "done" }
+
+### Kéo sai luật: done -> todo -> 409
+PUT {{host}}/api/tasks/{{taskId}}/move
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "status": "todo" }
+
+### ===== SPRINT =====
+
+### Tạo sprint
+# @name newSprint
+POST {{host}}/api/projects/{{projectId}}/sprints
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "name": "Sprint 1", "goal": "Xong chức năng đăng nhập", "startDate": "2026-12-14", "endDate": "2026-12-27" }
+
+###
+@sprintId = {{newSprint.response.body.id}}
+
+### Danh sách sprint
+GET {{host}}/api/projects/{{projectId}}/sprints
+X-User-Id: {{khanh}}
+
+### Sửa sprint
+PUT {{host}}/api/sprints/{{sprintId}}
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "name": "Sprint 1", "goal": "Đăng nhập + đăng ký", "startDate": "2026-12-14", "endDate": "2026-12-28" }
+
+### Gán công việc vào sprint (sprintId = null để về backlog)
+PUT {{host}}/api/tasks/{{taskId}}/sprint
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "sprintId": "{{sprintId}}" }
+
+### Bảng kanban của riêng sprint này
+GET {{host}}/api/projects/{{projectId}}/kanban?sprintId={{sprintId}}
+X-User-Id: {{khanh}}
+
+### Bắt đầu sprint
+POST {{host}}/api/sprints/{{sprintId}}/start
+X-User-Id: {{khanh}}
+
+### Kết thúc sprint (việc chưa xong về backlog)
+POST {{host}}/api/sprints/{{sprintId}}/complete
+X-User-Id: {{khanh}}
+
+### Xoá sprint (chỉ xoá được sprint planned, sprint này đã xong nên sẽ báo 409)
+DELETE {{host}}/api/sprints/{{sprintId}}
+X-User-Id: {{khanh}}
+
+### ===== LỜI MỜI =====
+
+### Mời Hữu Quyền vào dự án demo
+# @name newInvite
+POST {{host}}/api/projects/{{projectId}}/invitations
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "email": "huuquyen@cnpm.vn", "role": "member" }
+
+###
+@invitationId = {{newInvite.response.body.id}}
+
+### Hữu Quyền xem lời mời của mình
+GET {{host}}/api/invitations/mine
+X-User-Id: {{quyen}}
+
+### Hữu Quyền chấp nhận
+POST {{host}}/api/invitations/{{invitationId}}/accept
+X-User-Id: {{quyen}}
+
+### (hoặc) Từ chối
+POST {{host}}/api/invitations/{{invitationId}}/decline
+X-User-Id: {{quyen}}
+
+### ===== NHẮC VIỆC =====
+
+### Xem cài đặt nhắc việc
+GET {{host}}/api/tasks/{{taskId}}/reminder
+X-User-Id: {{khanh}}
+
+### Bật nhắc mỗi 60 phút
+PUT {{host}}/api/tasks/{{taskId}}/reminder
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "enabled": true, "intervalMinutes": 60 }
+
+### Việc sắp đến hạn / quá hạn của mình
+GET {{host}}/api/reminders/due
+X-User-Id: {{khanh}}
+
+### ===== GITHUB =====
+
+### Kết nối repo công khai
+POST {{host}}/api/projects/{{projectId}}/github
+X-User-Id: {{khanh}}
+Content-Type: application/json
+
+{ "owner": "octocat", "repo": "Hello-World" }
+
+### Xem repo đã kết nối
+GET {{host}}/api/projects/{{projectId}}/github
+X-User-Id: {{khanh}}
+
+### 10 commit mới nhất + mã công việc trong message
+GET {{host}}/api/projects/{{projectId}}/github/commits
+X-User-Id: {{khanh}}
+
+### Ngắt kết nối
+DELETE {{host}}/api/projects/{{projectId}}/github
+X-User-Id: {{khanh}}
+
+### ===== DỌN DẸP =====
+
+### Xoá công việc
+DELETE {{host}}/api/tasks/{{taskId}}
+X-User-Id: {{khanh}}
+
+### Xoá dự án demo (phải xoá hết công việc trước)
+DELETE {{host}}/api/projects/{{projectId}}
+X-User-Id: {{khanh}}
