@@ -99,10 +99,37 @@ export function dueMeta(value, status) {
   if (!value) return { cls: 'due neu', text: 'Chưa có hạn', icon: 'clock' };
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return { cls: 'due neu', text: 'Chưa có hạn', icon: 'clock' };
-  const today = new Date();
-  const days = Math.ceil((date.getTime() - today.getTime()) / 86400000);
-  if (days < 0) return { cls: 'due bad', text: 'Trễ hạn', icon: 'warn' };
-  if (days === 0) return { cls: 'due warn', text: 'Hết hạn hôm nay', icon: 'clock' };
+  const now = new Date();
+  // Quá hạn khi đã qua thời điểm hạn chót
+  if (date.getTime() < now.getTime()) return { cls: 'due bad', text: 'Trễ hạn', icon: 'warn' };
+  // Số ngày lịch theo giờ Việt Nam
+  const days = Math.round((vnDayStart(date) - vnDayStart(now)) / 86400000);
+  if (days === 0) return { cls: 'due warn', text: `Hôm nay ${formatTime(date)}`, icon: 'clock' };
+  if (days === 1) return { cls: 'due warn', text: `Ngày mai ${formatTime(date)}`, icon: 'clock' };
   if (days <= 3) return { cls: 'due warn', text: `${days} ngày nữa`, icon: 'clock' };
   return { cls: 'due ok', text: formatDate(value), icon: 'calendar' };
+}
+
+// Mốc 00:00 giờ Việt Nam của một thời điểm
+function vnDayStart(date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(date).map((x) => [x.type, x.value]));
+  return Date.parse(`${p.year}-${p.month}-${p.day}T00:00:00+07:00`);
+}
+
+// Giờ:phút theo giờ Việt Nam
+function formatTime(date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(date).map((x) => [x.type, x.value]));
+  return `${p.hour}:${p.minute}`;
+}
+
+// Nhãn hành động khi chuyển trạng thái
+export function moveLabel(from, to) {
+  if (from === 'todo' && to === 'doing') return 'Bắt đầu';
+  if (to === 'review') return 'Gửi duyệt';
+  if (to === 'done') return 'Duyệt xong';
+  if (from === 'review' && to === 'doing') return 'Trả lại';
+  if (to === 'todo') return 'Về chưa làm';
+  return `Chuyển sang ${statusMeta(to).label}`;
 }

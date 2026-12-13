@@ -59,7 +59,7 @@ INSERT INTO projects (id, workspace_id, code, name, description, next_task_numbe
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'CNPM',
  'Xây dựng web app quản lý dự án cho nhóm học tập',
  'Hệ thống quản lý không gian làm việc, dự án, công việc, sprint và tích hợp GitHub cho nhóm CNPM khoá 19.',
- 13, '11111111-1111-4111-8111-111111111111', now() - interval '100 days', now());
+ 14, '11111111-1111-4111-8111-111111111111', now() - interval '100 days', now());
 
 INSERT INTO project_members (project_id, workspace_id, user_id, role, joined_at) VALUES
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111', 'manager', now() - interval '100 days'),

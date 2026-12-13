@@ -74,18 +74,21 @@ export default function ReminderPanel({ taskId, disabled }) {
 
   const noDue = !rule.dueAt;
   const overdue = rule.dueAt && new Date(rule.dueAt) < new Date();
+  const showHint = noDue || !rule.enabled;
 
   return (
     <div className="col g12">
       <div className="row-b wrap g8">
-        <div className="lbl">
+        <div className="lbl" id="rm-switch-label">
           <Icon name="bell-ring" size="sm" /> Nhắc việc theo chu kỳ
         </div>
         <label className="switch">
           <input
             type="checkbox"
             checked={rule.enabled}
-            disabled={disabled || busy || ((noDue || overdue) && !rule.enabled)}
+            aria-labelledby="rm-switch-label"
+            aria-describedby={showHint ? 'rm-switch-hint' : undefined}
+            disabled={disabled || busy || (overdue && !rule.enabled)}
             onChange={(event) => save({ ...rule, enabled: event.target.checked })}
           />
           <span className="switch-t" aria-hidden="true" />
@@ -123,15 +126,17 @@ export default function ReminderPanel({ taskId, disabled }) {
             <div className="hint">Để trống = theo cài đặt tài khoản. Giờ Việt Nam.</div>
           </div>
         </div>
-      ) : (
-        <p className="hint">
+      ) : null}
+
+      {showHint ? (
+        <p className="hint" id="rm-switch-hint">
           {noDue
-            ? 'Công việc chưa có hạn chót nên chưa thể nhắc (cần người có quyền đặt hạn chót trước).'
+            ? 'Nhắc theo chu kỳ sẽ bắt đầu khi công việc có hạn chót.'
             : overdue
             ? 'Công việc đã quá hạn nên không nhắc theo chu kỳ nữa; nhắc quá hạn vẫn chạy tự động.'
             : 'Bật để nhận thông báo nhắc lại công việc này theo chu kỳ đã chọn cho đến hạn chót.'}
         </p>
-      )}
+      ) : null}
 
       <div className="rm-meta">
         {rule.dueAt ? <span>Hạn chót: <b>{vnTime(rule.dueAt)}</b>{overdue ? ' (đã quá hạn)' : ''}</span> : null}

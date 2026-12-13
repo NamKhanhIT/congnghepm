@@ -270,7 +270,7 @@ export function ProjectOverview({ project, tasks, members, sprints, repository, 
             <div className="card-h"><div className="card-t"><Icon name="github" /> GitHub</div><button type="button" className="btn btn-xs btn-g" onClick={() => onGo('github')}>Mở</button></div>
             <div className="card-b small">
               {repository ? (
-                <span><span className="mono">{repository.fullName}</span> · {repository.status === 'active' ? 'đang nhận webhook' : repository.status}</span>
+                <span><span className="mono">{repository.fullName}</span> · {repository.status === 'connected' ? 'đang kết nối' : 'đã ngắt kết nối'}</span>
               ) : <span className="muted">Chưa kết nối kho mã. Commit chứa mã công việc (ví dụ <span className="mono">{project.code}-12</span>) sẽ tự gắn vào thẻ sau khi kết nối.</span>}
             </div>
           </section>

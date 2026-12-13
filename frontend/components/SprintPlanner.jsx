@@ -1,6 +1,6 @@
 'use client';
 
-// Tab Sprint: dải sprint, chi tiết sprint đang chọn, backlog bên cạnh
+// Tab Sprint: dải sprint, vòng đời sprint, backlog kéo việc hàng loạt
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { Drawer, StatusPill } from './Bits.jsx';
@@ -32,17 +32,58 @@ function writeSprintParam(id) {
   window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
 }
 
+function SprintFormFields({ idPrefix, form, setForm, lockDates = false }) {
+  return (
+    <div className="col g16">
+      <div className="field">
+        <label className="lbl" htmlFor={`${idPrefix}-name`}>Tên sprint<span className="req">*</span></label>
+        <input id={`${idPrefix}-name`} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      </div>
+      <div className="field">
+        <label className="lbl" htmlFor={`${idPrefix}-goal`}>Mục tiêu</label>
+        <textarea id={`${idPrefix}-goal`} className="textarea" value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} />
+      </div>
+      <div className="fgrid">
+        <div className="field">
+          <label className="lbl" htmlFor={`${idPrefix}-start`}>Ngày bắt đầu<span className="req">*</span></label>
+          <DateField id={`${idPrefix}-start`} iso disabled={lockDates} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="lbl" htmlFor={`${idPrefix}-end`}>Ngày kết thúc<span className="req">*</span></label>
+          <DateField id={`${idPrefix}-end`} iso disabled={lockDates} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+        </div>
+      </div>
+      <p className="hint">{lockDates ? 'Sprint đã kết thúc: chỉ có thể đổi tên và mục tiêu.' : 'Ngày kết thúc không được trước ngày bắt đầu.'}</p>
+    </div>
+  );
+}
+
 export default function SprintPlanner({
-  sprints, tasks, canManage, busy,
+  sprints, tasks, canManage = false, perms, busy,
   sprintForm, setSprintForm, showCreate, setShowCreate, onCreate,
-  onStart, onComplete, onAssign, onOpenTask,
+  onUpdate, onDelete, onStart, onComplete, onAssign, onBatchAssign, onOpenTask,
 }) {
+  const canCreate = perms?.create ?? canManage;
+  const canEdit = perms?.edit ?? canManage;
+  const canStart = perms?.start ?? canManage;
+  const canComplete = perms?.complete ?? canManage;
+  const canAssign = perms?.assign ?? canManage;
+
   const ordered = useMemo(
     () => [...sprints].sort((a, b) => String(a.startDate).localeCompare(String(b.startDate))),
     [sprints],
   );
   const [selectedId, setSelectedId] = useState(null);
   const [query, setQuery] = useState('');
+  const [selectedTaskIds, setSelectedTaskIds] = useState([]);
+
+  // Drawer sửa / kết thúc / xoá sprint
+  const [editing, setEditing] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', goal: '', startDate: '', endDate: '' });
+  const [completing, setCompleting] = useState(null);
+  const [moveMode, setMoveMode] = useState('backlog');
+  const [targetSprintId, setTargetSprintId] = useState('');
+  const [deleting, setDeleting] = useState(null);
 
   // Chọn sprint theo ?sprint= hoặc mặc định
   useEffect(() => {
@@ -78,21 +119,60 @@ export default function SprintPlanner({
       .sort((a, b) => a.number - b.number);
   }, [tasks, query]);
 
+  // Đồng bộ lựa chọn khi danh sách backlog thay đổi
+  useEffect(() => {
+    const visibleSet = new Set(backlog.map((t) => t.id));
+    setSelectedTaskIds((prev) => prev.filter((id) => visibleSet.has(id)));
+  }, [backlog]);
+
   const done = sprintTasks.filter((t) => t.status === 'done').length;
   const open = sprintTasks.length - done;
   const overdue = sprintTasks.filter((t) => dueMeta(t.dueAt, t.status).cls.includes('bad')).length;
   const pct = sprintTasks.length ? Math.round((done / sprintTasks.length) * 100) : 0;
-  const canMoveInto = canManage && sprint && sprint.status !== 'completed';
+  const canMoveInto = canAssign && sprint && sprint.status !== 'completed';
   const remaining = sprint && sprint.status !== 'completed' ? sprintRemaining(sprint.endDate) : '';
+
+  const plannedTargets = useMemo(
+    () => ordered.filter((s) => s.id !== completing?.id && s.status !== 'completed'),
+    [ordered, completing?.id],
+  );
+
+  const openEditDrawer = (s) => {
+    setEditing(s);
+    setEditForm({ name: s.name, goal: s.goal ?? '', startDate: s.startDate, endDate: s.endDate });
+  };
+
+  const openCompleteDrawer = (s) => {
+    const openCount = tasks.filter((t) => t.sprintId === s.id && t.status !== 'done').length;
+    setCompleting(s);
+    setMoveMode(openCount > 0 ? 'backlog' : 'keep');
+    const firstTarget = ordered.find((x) => x.id !== s.id && x.status === 'planned');
+    setTargetSprintId(firstTarget?.id ?? '');
+  };
+
+  const toggleSelectTask = (taskId) => {
+    setSelectedTaskIds((prev) => (prev.includes(taskId) ? prev.filter((x) => x !== taskId) : [...prev, taskId]));
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedTaskIds.length === backlog.length) setSelectedTaskIds([]);
+    else setSelectedTaskIds(backlog.map((t) => t.id));
+  };
+
+  const handleBatchAssign = async () => {
+    if (!canMoveInto || selectedTaskIds.length === 0) return;
+    const ok = await onBatchAssign?.(selectedTaskIds, sprint.id);
+    if (ok !== false) setSelectedTaskIds([]);
+  };
 
   return (
     <div className="sp-plan">
       <div className="sp-top">
         <div>
           <h2 className="sp-h">Sprint</h2>
-          <p className="small muted">Chọn một sprint để xem tiến độ và sắp việc từ backlog.</p>
+          <p className="small muted">Chọn một sprint để quản lý chu kỳ, theo dõi tiến độ và sắp việc từ backlog.</p>
         </div>
-        {canManage ? (
+        {canCreate ? (
           <button type="button" className="btn btn-p btn-sm" onClick={() => setShowCreate(true)}>
             <Icon name="plus" size="sm" /> Tạo sprint
           </button>
@@ -105,7 +185,7 @@ export default function SprintPlanner({
             <div className="ei"><Icon name="calendar" size="lg" /></div>
             <h3>Chưa có sprint</h3>
             <p>Tạo sprint để gom công việc theo từng chu kỳ.</p>
-            {canManage ? <button type="button" className="btn btn-p" onClick={() => setShowCreate(true)}>Tạo sprint</button> : null}
+            {canCreate ? <button type="button" className="btn btn-p" onClick={() => setShowCreate(true)}>Tạo sprint</button> : null}
           </div>
         </section>
       ) : (
@@ -146,10 +226,24 @@ export default function SprintPlanner({
                       {remaining ? <span className={remaining.startsWith('quá hạn') ? ' t-bad strong' : ''}>, {remaining}</span> : null}
                     </p>
                   </div>
-                  <div className="row g8">
+                  <div className="row g8 wrap">
                     <span className={`badge ${sprint.status === 'active' ? 'b-ok' : sprint.status === 'completed' ? 'b-neu' : 'b-warn'}`}>{STATUS_TEXT[sprint.status]}</span>
-                    {canManage && sprint.status === 'planned' ? <button type="button" className="btn btn-sm btn-p" onClick={() => onStart(sprint)}>Bắt đầu sprint</button> : null}
-                    {canManage && sprint.status === 'active' ? <button type="button" className="btn btn-sm" onClick={() => onComplete(sprint)}>Kết thúc sprint</button> : null}
+                    {canEdit ? (
+                      <button type="button" className="btn btn-sm" onClick={() => openEditDrawer(sprint)}>
+                        <Icon name="edit" size="sm" /> Sửa
+                      </button>
+                    ) : null}
+                    {canEdit && sprint.status !== 'active' ? (
+                      <button type="button" className="btn btn-sm btn-do" onClick={() => setDeleting(sprint)}>
+                        <Icon name="trash" size="sm" /> Xoá
+                      </button>
+                    ) : null}
+                    {canStart && sprint.status === 'planned' ? (
+                      <button type="button" className="btn btn-sm btn-p" onClick={() => onStart(sprint)}>Bắt đầu sprint</button>
+                    ) : null}
+                    {canComplete && sprint.status === 'active' ? (
+                      <button type="button" className="btn btn-sm btn-p" onClick={() => openCompleteDrawer(sprint)}>Kết thúc sprint</button>
+                    ) : null}
                   </div>
                 </header>
 
@@ -169,7 +263,7 @@ export default function SprintPlanner({
                 {sprintTasks.length === 0 ? (
                   <div className="sp-empty">
                     <p>Sprint chưa có công việc.</p>
-                    {canMoveInto ? <p className="small muted">Chọn “Đưa vào” ở backlog bên cạnh để thêm việc.</p> : null}
+                    {canMoveInto ? <p className="small muted">Chọn “Đưa vào” hoặc tích nhiều việc ở backlog bên cạnh để thêm việc.</p> : null}
                   </div>
                 ) : (
                   <div className="tbl-wrap">
@@ -177,7 +271,7 @@ export default function SprintPlanner({
                       <thead>
                         <tr>
                           <th>Mã</th><th>Công việc</th><th>Phụ trách</th><th>Trạng thái</th><th>Hạn</th>
-                          {canManage ? <th className="ta-r">Chuyển</th> : null}
+                          {canAssign ? <th className="ta-r">Chuyển</th> : null}
                         </tr>
                       </thead>
                       <tbody>
@@ -188,11 +282,17 @@ export default function SprintPlanner({
                               <td className="nw"><span className="mono">{task.code}</span></td>
                               <td className="sp-title">
                                 <button type="button" className="sp-link" onClick={() => onOpenTask(task.id)}>{task.title}</button>
+                                {(task.attachmentCount > 0 || task.commitCount > 0) ? (
+                                  <span className="row g8 small muted" style={{ marginTop: 2 }}>
+                                    {task.attachmentCount > 0 ? <span className="row g4"><Icon name="clip" size="sm" />{task.attachmentCount}</span> : null}
+                                    {task.commitCount > 0 ? <span className="row g4"><Icon name="git-commit" size="sm" />{task.commitCount}</span> : null}
+                                  </span>
+                                ) : null}
                               </td>
                               <td className="nw small">{task.assigneeName ?? <span className="muted">Chưa giao</span>}</td>
                               <td className="nw"><StatusPill status={task.status} /></td>
                               <td className="nw"><span className={due.cls}>{due.text}</span></td>
-                              {canManage ? (
+                              {canAssign ? (
                                 <td className="ta-r nw">
                                   <select
                                     className="select sp-move"
@@ -200,8 +300,10 @@ export default function SprintPlanner({
                                     aria-label={`Chuyển ${task.code} sang sprint khác`}
                                     onChange={(e) => onAssign(task, e.target.value)}
                                   >
-                                    {ordered.map((s) => <option key={s.id} value={s.id} disabled={s.status === 'completed' && s.id !== task.sprintId}>{s.name}</option>)}
-                                    <option value="">Gỡ khỏi sprint</option>
+                                    {ordered.map((s) => (
+                                      <option key={s.id} value={s.id} disabled={s.status === 'completed' && s.id !== task.sprintId}>{s.name}</option>
+                                    ))}
+                                    <option value="">Đưa về Backlog</option>
                                   </select>
                                 </td>
                               ) : null}
@@ -217,25 +319,52 @@ export default function SprintPlanner({
 
             <aside className="card sp-backlog" aria-label="Backlog">
               <header className="sp-bh">
-                <h3>Backlog <span className="muted num">{backlog.length}</span></h3>
+                <div className="row-b g8">
+                  <h3>Backlog <span className="muted num">{backlog.length}</span></h3>
+                  {canMoveInto && backlog.length > 0 ? (
+                    <button type="button" className="btn btn-xs btn-g" onClick={toggleSelectAll}>
+                      {selectedTaskIds.length === backlog.length ? 'Bỏ chọn' : 'Chọn hết'}
+                    </button>
+                  ) : null}
+                </div>
                 <p className="small muted">Việc chưa xong, chưa vào sprint nào.</p>
               </header>
               <label className="lk-search sp-bsearch">
                 <Icon name="search" size="sm" />
                 <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm mã hoặc tên việc" aria-label="Tìm trong backlog" />
               </label>
+              {canMoveInto && selectedTaskIds.length > 0 ? (
+                <div className="row-b g8" style={{ padding: '6px 0' }}>
+                  <span className="small strong">Đã chọn {selectedTaskIds.length} việc</span>
+                  <button type="button" className="btn btn-sm btn-p" disabled={busy} onClick={handleBatchAssign}>
+                    <Icon name="plus" size="sm" /> Đưa vào {sprint.name}
+                  </button>
+                </div>
+              ) : null}
               {backlog.length === 0 ? (
                 <p className="sp-empty small muted">{query ? 'Không có việc nào khớp.' : 'Mọi việc chưa xong đều đã nằm trong sprint.'}</p>
               ) : (
                 <ul className="sp-blist">
                   {backlog.map((task) => {
                     const pr = priorityMeta(task.priority);
+                    const checked = selectedTaskIds.includes(task.id);
                     return (
                       <li key={task.id}>
                         <div className="sp-bi">
-                          <button type="button" className="sp-link" onClick={() => onOpenTask(task.id)}>
-                            <span className="mono small">{task.code}</span> {task.title}
-                          </button>
+                          <div className="row g8">
+                            {canMoveInto ? (
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleSelectTask(task.id)}
+                                aria-label={`Chọn ${task.code}`}
+                                style={{ accentColor: 'var(--primary)', width: 16, height: 16 }}
+                              />
+                            ) : null}
+                            <button type="button" className="sp-link" onClick={() => onOpenTask(task.id)}>
+                              <span className="mono small">{task.code}</span> {task.title}
+                            </button>
+                          </div>
                           <span className={`pri ${pr.cls}`}>{pr.label}</span>
                         </div>
                         {canMoveInto ? (
@@ -248,7 +377,7 @@ export default function SprintPlanner({
                   })}
                 </ul>
               )}
-              {canManage && sprint?.status === 'completed' ? <p className="small muted sp-note">Sprint đã kết thúc, chọn sprint khác để đưa việc vào.</p> : null}
+              {canAssign && sprint?.status === 'completed' ? <p className="small muted sp-note">Sprint đã kết thúc, chọn sprint khác để đưa việc vào.</p> : null}
             </aside>
           </div>
         </>
@@ -266,27 +395,132 @@ export default function SprintPlanner({
           </>
         )}
       >
-        <div className="col g16">
-          <div className="field">
-            <label className="lbl" htmlFor="s-name">Tên sprint<span className="req">*</span></label>
-            <input id="s-name" className="input" value={sprintForm.name} onChange={(e) => setSprintForm({ ...sprintForm, name: e.target.value })} />
-          </div>
-          <div className="field">
-            <label className="lbl" htmlFor="s-goal">Mục tiêu</label>
-            <textarea id="s-goal" className="textarea" value={sprintForm.goal} onChange={(e) => setSprintForm({ ...sprintForm, goal: e.target.value })} />
-          </div>
-          <div className="fgrid">
-            <div className="field">
-              <label className="lbl" htmlFor="s-start">Ngày bắt đầu<span className="req">*</span></label>
-              <DateField id="s-start" iso value={sprintForm.startDate} onChange={(e) => setSprintForm({ ...sprintForm, startDate: e.target.value })} />
+        <SprintFormFields idPrefix="sc" form={sprintForm} setForm={setSprintForm} />
+      </Drawer>
+
+      <Drawer
+        open={Boolean(editing)}
+        title="Chỉnh sửa sprint"
+        subtitle={editing?.name ?? ''}
+        onClose={() => setEditing(null)}
+        footer={(
+          <>
+            <button type="button" className="btn" onClick={() => setEditing(null)}>Huỷ</button>
+            <button
+              type="button"
+              className="btn btn-p"
+              disabled={busy}
+              onClick={async () => {
+                if (!editing) return;
+                const ok = await onUpdate?.(editing.id, editForm);
+                if (ok !== false) setEditing(null);
+              }}
+            >
+              {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
+            </button>
+          </>
+        )}
+      >
+        <SprintFormFields idPrefix="se" form={editForm} setForm={setEditForm} lockDates={editing?.status === 'completed'} />
+      </Drawer>
+
+      <Drawer
+        open={Boolean(completing)}
+        title={`Kết thúc ${completing?.name ?? 'sprint'}`}
+        subtitle="Tổng kết sprint và quyết định xử lý công việc còn dang dở."
+        onClose={() => setCompleting(null)}
+        footer={(
+          <>
+            <button type="button" className="btn" onClick={() => setCompleting(null)}>Huỷ</button>
+            <button
+              type="button"
+              className="btn btn-p"
+              disabled={busy || (moveMode === 'sprint' && !targetSprintId)}
+              onClick={async () => {
+                if (!completing) return;
+                const ok = await onComplete(completing, {
+                  moveUnfinishedTo: moveMode,
+                  targetSprintId: moveMode === 'sprint' ? targetSprintId : null,
+                });
+                if (ok !== false) setCompleting(null);
+              }}
+            >
+              {busy ? 'Đang kết thúc…' : 'Xác nhận kết thúc'}
+            </button>
+          </>
+        )}
+      >
+        {completing ? (() => {
+          const total = tasks.filter((t) => t.sprintId === completing.id).length;
+          const finished = tasks.filter((t) => t.sprintId === completing.id && t.status === 'done').length;
+          const unfinished = total - finished;
+          return (
+            <div className="col g16">
+              <div className="banner banner-i">
+                Sprint hiện có <b>{finished}/{total}</b> công việc hoàn thành
+                {unfinished > 0 ? <> và <b>{unfinished}</b> công việc chưa xong.</> : '.'}
+              </div>
+              {unfinished > 0 ? (
+                <div className="col g12">
+                  <div className="lbl">Xử lý {unfinished} công việc chưa hoàn thành</div>
+                  <label className="row g8">
+                    <input type="radio" name="mv" checked={moveMode === 'backlog'} onChange={() => setMoveMode('backlog')} />
+                    <span><b>Đưa về Backlog</b> — gỡ khỏi sprint để sắp xếp ở kỳ tiếp theo (khuyên dùng)</span>
+                  </label>
+                  <label className="row g8">
+                    <input
+                      type="radio"
+                      name="mv"
+                      disabled={plannedTargets.length === 0}
+                      checked={moveMode === 'sprint'}
+                      onChange={() => setMoveMode('sprint')}
+                    />
+                    <span><b>Chuyển sang sprint khác</b> {plannedTargets.length === 0 ? '(chưa có sprint kế hoạch)' : ''}</span>
+                  </label>
+                  {moveMode === 'sprint' && plannedTargets.length > 0 ? (
+                    <select className="select" value={targetSprintId} onChange={(e) => setTargetSprintId(e.target.value)} aria-label="Sprint đích">
+                      {plannedTargets.map((s) => <option key={s.id} value={s.id}>{s.name} ({formatVnDate(s.startDate)} – {formatVnDate(s.endDate)})</option>)}
+                    </select>
+                  ) : null}
+                  <label className="row g8">
+                    <input type="radio" name="mv" checked={moveMode === 'keep'} onChange={() => setMoveMode('keep')} />
+                    <span><b>Giữ nguyên trong sprint đã xong</b> — chỉ đánh dấu sprint hoàn thành</span>
+                  </label>
+                </div>
+              ) : (
+                <p className="small muted">Tất cả công việc trong sprint đã hoàn thành. Bấm xác nhận để đóng sprint.</p>
+              )}
             </div>
-            <div className="field">
-              <label className="lbl" htmlFor="s-end">Ngày kết thúc<span className="req">*</span></label>
-              <DateField id="s-end" iso value={sprintForm.endDate} onChange={(e) => setSprintForm({ ...sprintForm, endDate: e.target.value })} />
-            </div>
-          </div>
-          <p className="hint">Ngày kết thúc không được trước ngày bắt đầu.</p>
-        </div>
+          );
+        })() : null}
+      </Drawer>
+
+      <Drawer
+        open={Boolean(deleting)}
+        title={`Xoá ${deleting?.name ?? 'sprint'}?`}
+        subtitle="Thao tác này không thể hoàn tác."
+        onClose={() => setDeleting(null)}
+        footer={(
+          <>
+            <button type="button" className="btn" onClick={() => setDeleting(null)}>Huỷ</button>
+            <button
+              type="button"
+              className="btn btn-d"
+              disabled={busy}
+              onClick={async () => {
+                if (!deleting) return;
+                const ok = await onDelete?.(deleting.id);
+                if (ok !== false) setDeleting(null);
+              }}
+            >
+              {busy ? 'Đang xoá…' : 'Xoá sprint'}
+            </button>
+          </>
+        )}
+      >
+        <p className="small">
+          Toàn bộ công việc hiện nằm trong sprint này sẽ được đưa tự động về <b>Backlog</b> (không bị xoá công việc).
+        </p>
       </Drawer>
     </div>
   );

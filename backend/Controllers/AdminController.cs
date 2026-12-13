@@ -894,8 +894,15 @@ public class AdminController : ControllerBase
         var dayAgo = now.AddDays(-1);
         var deliveries24h = await _db.GitHubDeliveries.AsNoTracking().CountAsync(d => d.ProcessedAt >= dayAgo, ct);
         var lastDelivery = await _db.GitHubDeliveries.AsNoTracking().MaxAsync(d => (DateTimeOffset?)d.ProcessedAt, ct);
-        var repos = await _db.GitHubRepositories.AsNoTracking().CountAsync(ct);
-        var hasSecret = !string.IsNullOrWhiteSpace(config["GitHub:WebhookSecret"]);
+        var connectedRepos = await _db.GitHubRepositories.AsNoTracking()
+            .Where(r => r.Status == "connected")
+            .Select(r => new { r.WebhookSecretEncrypted })
+            .ToListAsync(ct);
+        var repos = connectedRepos.Count;
+        var hasGlobalSecret = !string.IsNullOrWhiteSpace(config["GitHub:WebhookSecret"]);
+        var hasSecret = repos > 0
+            ? connectedRepos.All(r => !string.IsNullOrWhiteSpace(r.WebhookSecretEncrypted)) || hasGlobalSecret
+            : hasGlobalSecret;
         checks.Add(new HealthCheckDto("github", "Webhook GitHub", repos == 0 ? "info" : hasSecret ? "healthy" : "degraded",
             repos == 0 ? "Chưa có kho mã nào được kết nối" : $"{deliveries24h} lần nhận trong 24 giờ",
             null, new Dictionary<string, string>

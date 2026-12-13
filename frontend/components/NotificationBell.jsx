@@ -16,6 +16,7 @@ const KIND_ICON = {
   taskDueSoon: 'hourglass',
   taskOverdue: 'seal-warn',
   attachmentAdded: 'clip',
+  commitLinked: 'git-commit',
   projectInvitation: 'mail',
   invitationAccepted: 'user-check',
   roleChanged: 'badge-check',

@@ -81,6 +81,29 @@ Script đọc mật khẩu database từ User Secrets của backend nên không 
 
 Nếu bạn thấy `password authentication failed` khi dùng `psql` trực tiếp, đó là do tệp `pgpass.conf` của PostgreSQL ghi đè biến `PGPASSWORD`. Thêm `PGPASSWORDFILE=NUL` trước lệnh `psql`, hoặc dùng script trên.
 
+## Demo tích hợp GitHub (Sprint 5)
+
+Commit có mã công việc trong message (ví dụ `CNPM-14: sửa nhắc việc`) tự gắn vào công việc `CNPM-14` của dự án có mã `CNPM`. Trạng thái công việc không tự đổi khi push.
+
+1. Mở dự án → tab **GitHub** → nhập `owner/repo` hoặc URL repo. Repo private cần thêm Personal Access Token (quyền đọc nội dung).
+2. **Không cần webhook:** push commit có mã công việc lên GitHub rồi bấm **Đồng bộ commit ngay** (kéo 30 commit mới nhất của nhánh đang chọn).
+3. **Webhook tự động:** GitHub không gọi được `localhost`, nên cần một địa chỉ public, ví dụ tunnel `cloudflared` tới frontend:
+
+```powershell
+cloudflared tunnel --url http://localhost:3000
+```
+
+Đặt địa chỉ tunnel vừa nhận cho backend rồi khởi động lại backend để Payload URL hiển thị đúng:
+
+```powershell
+cd backend
+dotnet user-secrets set "GitHub:PublicWebhookBaseUrl" "https://ten-tunnel.trycloudflare.com"
+```
+
+Trên GitHub: **Settings → Webhooks → Add webhook**, dán *Payload URL* và *Webhook Secret* từ tab GitHub, chọn Content type `application/json`, sự kiện **Just the push event**. GitHub gửi `ping` ngay, thấy dấu tích xanh là kết nối thành công. Proxy frontend chuyển tiếp nguyên header `X-Hub-Signature-256`, `X-GitHub-Event`, `X-GitHub-Delivery`; trỏ tunnel thẳng vào backend `http://localhost:5052` cũng được.
+
+Giới hạn: tunnel `trycloudflare.com` đổi địa chỉ mỗi lần chạy, phải cập nhật lại `GitHub:PublicWebhookBaseUrl` và URL webhook trên GitHub.
+
 ## Quản trị hệ thống
 
 Từ bản giao diện mới có thêm khu **Quản trị hệ thống** tại `/quan-tri` (sidebar riêng tông navy). Cần chạy `database/004_admin.sql` bằng superuser trước (xem `database/README.md`). Đăng nhập `admin@cnpm.vn` / `Demo@2026!`, vào mục "Quản trị hệ thống" ở chân thanh bên rồi nhập lại mật khẩu để mở chế độ quản trị (tự tắt sau 30 phút).
@@ -104,13 +127,14 @@ Bộ kiểm thử tự động gọi trực tiếp API backend (58 ca): đăng k
 powershell -ExecutionPolicy Bypass -File .\scripts\e2e-api-test.ps1
 ```
 
-Kiểm thử theo Sprint: `e2e-sprint2-test.ps1`, `e2e-sprint3-test.ps1`, `e2e-sprint4-test.ps1`. Script Sprint 4 (nhắc gần hạn/quá hạn/chu kỳ không gửi trùng, whitelist & quyền tệp, avatar) cần backend chạy ở môi trường Development và đã chạy `database/005_sprint4.sql`.
+Kiểm thử theo Sprint: `e2e-sprint2-test.ps1`, `e2e-sprint3-test.ps1`, `e2e-sprint4-test.ps1`, `e2e-sprint5-test.ps1`. Script Sprint 4 cần backend chạy ở môi trường Development và `database/005_sprint4.sql`; script Sprint 5 cần chạy thêm `database/006_sprint5.sql` (chạy trước khi khởi động backend).
 
 ## Tài liệu
 
 - [`docs/HUONG_DAN_CODE_SP1-4.md`](docs/HUONG_DAN_CODE_SP1-4.md) — giải thích kiến trúc và code Sprint 1–4.
 - [`docs/HUONG_DAN_FRONTEND.md`](docs/HUONG_DAN_FRONTEND.md) — giải thích code frontend (trang, component, tiện ích, CSS).
 - [`docs/sprint4/SPEC_SPRINT4.md`](docs/sprint4/SPEC_SPRINT4.md) — đặc tả Sprint 4 (nhắc việc, minh chứng, hồ sơ).
+- [`docs/superpowers/specs/2026-11-29-sprint5-scrum-github-design.md`](docs/superpowers/specs/2026-11-29-sprint5-scrum-github-design.md) — thiết kế Sprint 5 (Scrum hoàn chỉnh, tích hợp GitHub, sửa lỗi thực tế).
 
 ## Kiểm tra trước khi tạo PR
 

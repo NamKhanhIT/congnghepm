@@ -2,16 +2,26 @@
 
 import { useMemo, useState } from 'react';
 import { Icon } from './Icon.jsx';
-import { allowedTransitions, dueMeta, priorityMeta, statusMeta, avatarClass, initials } from '../lib/constants.mjs';
+import { allowedTransitions, dueMeta, moveLabel, priorityMeta, statusMeta, avatarClass, initials } from '../lib/constants.mjs';
 import { useToast } from './ToastProvider.jsx';
 
 const COLUMNS = ['todo', 'doing', 'review', 'done'];
 
 /* Bảng Kanban */
-export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, onCreate }) {
+export default function TaskBoard({
+  tasks,
+  canManage,
+  canApprove,
+  canChangeStatus = true,
+  canCreate = true,
+  onStatusChange,
+  onOpen,
+  onCreate,
+}) {
   const { push } = useToast();
   const [dragId, setDragId] = useState(null);
   const [overColumn, setOverColumn] = useState(null);
+  const effectiveApprove = canApprove ?? canManage;
 
   const grouped = useMemo(() => {
     const map = Object.fromEntries(COLUMNS.map((column) => [column, []]));
@@ -27,6 +37,10 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
     const task = tasks.find((item) => item.id === dragId);
     setDragId(null);
     if (!task || task.status === column) return;
+    if (!canChangeStatus) {
+      push('Bạn không có quyền đổi trạng thái công việc.', 'warn');
+      return;
+    }
     const result = await onStatusChange(task, column);
     if (result === 'denied') {
       push(`Không thể chuyển từ ${statusMeta(task.status).label} sang ${statusMeta(column).label}.`, 'warn');
@@ -43,7 +57,7 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
             key={column}
             className={`kcol${overColumn === column ? ' over' : ''}`}
             aria-label={meta.label}
-            onDragOver={(event) => { event.preventDefault(); setOverColumn(column); }}
+            onDragOver={(event) => { if (canChangeStatus) { event.preventDefault(); setOverColumn(column); } }}
             onDragLeave={() => setOverColumn(null)}
             onDrop={() => drop(column)}
           >
@@ -56,19 +70,30 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
             {list.map((task) => {
               const due = dueMeta(task.dueAt, task.status);
               const priority = priorityMeta(task.priority);
-              // Trạng thái có thể chuyển
-              const targets = allowedTransitions(task.status, canManage);
+              const targets = canChangeStatus ? allowedTransitions(task.status, effectiveApprove) : [];
               return (
                 <article
                   key={task.id}
                   className={`kcard${task.status === 'done' ? '' : due.cls.includes('bad') ? ' late' : ''}${dragId === task.id ? ' dragging' : ''}`}
-                  draggable
+                  draggable={canChangeStatus && task.status !== 'done'}
                   onDragStart={() => setDragId(task.id)}
                   onDragEnd={() => { setDragId(null); setOverColumn(null); }}
                 >
                   <div className="kmeta">
                     <span className={`pri ${priority.cls}`}>{priority.label}</span>
-                    <span className="kcode">{task.code}</span>
+                    <span className="row g6">
+                      {task.attachmentCount > 0 ? (
+                        <span className="small muted num row g4" title={`${task.attachmentCount} minh chứng`}>
+                          <Icon name="clip" size="sm" />{task.attachmentCount}
+                        </span>
+                      ) : null}
+                      {task.commitCount > 0 ? (
+                        <span className="small muted num row g4" title={`${task.commitCount} commit liên kết`}>
+                          <Icon name="git-commit" size="sm" />{task.commitCount}
+                        </span>
+                      ) : null}
+                      <span className="kcode">{task.code}</span>
+                    </span>
                   </div>
                   <button type="button" className="kt" onClick={() => onOpen(task)}>{task.title}</button>
                   <div className="kmeta">
@@ -101,7 +126,7 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
 
             {list.length === 0 ? (
               <div className="kempty">
-                {column === 'todo' ? (
+                {column === 'todo' && canCreate ? (
                   <button type="button" className="btn btn-sm" onClick={onCreate}>Thêm công việc</button>
                 ) : (
                   'Chưa có công việc'
@@ -113,16 +138,6 @@ export default function TaskBoard({ tasks, canManage, onStatusChange, onOpen, on
       })}
     </div>
   );
-}
-
-// Nhãn hành động khi chuyển trạng thái
-function moveLabel(from, to) {
-  if (from === 'todo' && to === 'doing') return 'Bắt đầu';
-  if (to === 'review') return 'Gửi duyệt';
-  if (to === 'done') return 'Duyệt xong';
-  if (from === 'review' && to === 'doing') return 'Trả lại';
-  if (to === 'todo') return 'Về chưa làm';
-  return `Chuyển sang ${statusMeta(to).label}`;
 }
 
 function dotClass(column) {

@@ -263,9 +263,10 @@ public class ReminderService
 
     private static string FormatRemaining(TimeSpan span)
     {
-        if (span.TotalMinutes < 60) return $"{Math.Max(1, (int)span.TotalMinutes)} phút";
-        if (span.TotalHours < 48) return $"{(int)span.TotalHours} giờ";
-        return $"{(int)span.TotalDays} ngày";
+        // Làm tròn lên để không báo thiếu thời gian còn lại
+        if (span.TotalMinutes < 60) return $"{Math.Max(1, (int)Math.Ceiling(span.TotalMinutes))} phút";
+        if (span.TotalHours < 48) return $"{(int)Math.Ceiling(span.TotalHours)} giờ";
+        return $"{(int)Math.Ceiling(span.TotalDays)} ngày";
     }
 
     private static TimeZoneInfo ResolveVietnamZone()

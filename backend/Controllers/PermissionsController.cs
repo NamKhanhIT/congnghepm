@@ -24,7 +24,7 @@ public class PermissionsController : ControllerBase
     public async Task<ActionResult<PermissionMatrixDto>> GetMatrix(Guid projectId, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectMemberAsync(projectId, userId, ct);
+        await _access.RequirePermissionAsync(projectId, userId, "member.viewPermissions", ct);
 
         var rows = await _access.GetMatrixAsync(projectId, ct);
         var definitions = ProjectPermissions.All

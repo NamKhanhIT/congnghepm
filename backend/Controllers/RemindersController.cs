@@ -7,7 +7,6 @@ using QuanLyDuAn.Api.Services;
 
 namespace QuanLyDuAn.Api.Controllers;
 
-// Nhắc việc theo chu kỳ
 [ApiController]
 [Route("api/tasks/{taskId:guid}/reminder")]
 public class RemindersController : ControllerBase
@@ -34,7 +33,7 @@ public class RemindersController : ControllerBase
     }
 
     [HttpPut]
-    // Bật/tắt và chỉnh nhắc việc
+    // Bật/tắt và điều chỉnh nhắc việc cho công việc hiện tại.
     public async Task<ActionResult<TaskReminderDto>> Set(
         Guid taskId, [FromBody] SetTaskReminderRequest request, CancellationToken ct)
     {
@@ -46,6 +45,7 @@ public class RemindersController : ControllerBase
         {
             if (task.Status == "done")
                 throw ApiException.Conflict("TASK_DONE", "Công việc đã hoàn thành, không cần nhắc nữa.");
+            // Chưa có hạn chót vẫn cho bật: quy tắc được lưu và bắt đầu chạy khi công việc có hạn.
             if (request.IntervalMinutes is < 15 or > 10080)
                 throw ApiException.BadRequest("INVALID_INTERVAL", "Chu kỳ nhắc phải từ 15 đến 10080 phút.");
             if (!request.ClearStart && request.StartAt is not null && request.StartAt >= task.DueAt)
@@ -63,7 +63,7 @@ public class RemindersController : ControllerBase
         rule.Enabled = request.Enabled;
         rule.IntervalMinutes = request.IntervalMinutes is < 15 or > 10080 ? 120 : request.IntervalMinutes;
         rule.StartAt = request.ClearStart ? null : request.StartAt?.ToUniversalTime();
-        // Đổi cấu hình thì tính lại slot
+        // Đổi cấu hình thì bắt đầu dãy slot mới (khoá chống trùng cũng đổi theo).
         rule.LastSlot = -1;
         rule.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
@@ -100,7 +100,7 @@ public class RemindersController : ControllerBase
         var code = $"{task.Project!.Code}-{task.Number}";
         var now = DateTimeOffset.UtcNow;
 
-        // Chưa đặt nhắc thì trả cấu hình mặc định
+        // Chưa đặt nhắc: trả về cấu hình mặc định của tài khoản để frontend hiển thị.
         var effective = rule ?? new TaskReminder
         {
             Enabled = false,
@@ -118,7 +118,7 @@ public class RemindersController : ControllerBase
     }
 }
 
-// Quét nhắc việc thủ công (chỉ môi trường dev)
+// Tiện ích chỉ dùng ở môi trường phát triển để demo / kiểm thử nhắc việc mà không phải chờ 1 phút.
 [ApiController]
 [Route("api/dev")]
 public class DevController : ControllerBase

@@ -23,7 +23,7 @@ public class NotificationsController : ControllerBase
     // Nhóm loại thông báo cho bộ lọc
     private static readonly Dictionary<string, string[]> Groups = new()
     {
-        ["task"] = ["taskAssigned", "taskUnassigned", "taskStatus", "attachmentAdded"],
+        ["task"] = ["taskAssigned", "taskUnassigned", "taskStatus", "attachmentAdded", "commitLinked"],
         ["reminder"] = ["taskReminder", "taskDueSoon", "taskOverdue"],
         ["project"] = ["projectInvitation", "invitationAccepted", "roleChanged", "projectTransfer", "projectUpdated", "memberRemoved"],
     };

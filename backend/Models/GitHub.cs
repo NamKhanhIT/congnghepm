@@ -5,10 +5,15 @@ public class GitHubRepository
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid ProjectId { get; set; }
     public Project? Project { get; set; }
-    public long InstallationId { get; set; }
+    public long? InstallationId { get; set; }
     public long GitHubRepositoryId { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string HtmlUrl { get; set; } = string.Empty;
+    public string DefaultBranch { get; set; } = "main";
+    public string? AccessTokenEncrypted { get; set; }
+    public string? WebhookSecretEncrypted { get; set; }
+    public DateTimeOffset? LastSyncedAt { get; set; }
+    public DateTimeOffset? LastWebhookAt { get; set; }
     public string Status { get; set; } = "connected";
     public Guid ConnectedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -55,6 +60,8 @@ public class GitHubPush
     public string AfterSha { get; set; } = string.Empty;
     public bool IsForced { get; set; }
     public bool IsDeleted { get; set; }
+    public string? PusherName { get; set; }
+    public int CommitCount { get; set; }
     public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
@@ -66,5 +73,6 @@ public class TaskCommit
     public GitHubCommit? Commit { get; set; }
     public Guid ProjectId { get; set; }
     public Guid? LinkedBy { get; set; }
+    public string LinkSource { get; set; } = "manual";
     public DateTimeOffset LinkedAt { get; set; } = DateTimeOffset.UtcNow;
 }

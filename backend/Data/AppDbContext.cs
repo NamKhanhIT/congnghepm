@@ -362,12 +362,20 @@ public class AppDbContext : DbContext
             e.Property(x => x.GitHubRepositoryId).HasColumnName("github_repository_id");
             e.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(250).IsRequired();
             e.Property(x => x.HtmlUrl).HasColumnName("html_url").IsRequired();
+            e.Property(x => x.DefaultBranch).HasColumnName("default_branch").HasMaxLength(255).IsRequired();
+            e.Property(x => x.AccessTokenEncrypted).HasColumnName("access_token_encrypted");
+            e.Property(x => x.WebhookSecretEncrypted).HasColumnName("webhook_secret_encrypted");
+            e.Property(x => x.LastSyncedAt).HasColumnName("last_synced_at");
+            e.Property(x => x.LastWebhookAt).HasColumnName("last_webhook_at");
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
             e.Property(x => x.ConnectedBy).HasColumnName("connected_by");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(x => x.ProjectId).IsUnique().HasDatabaseName("ux_github_repositories_project_id");
-            e.HasIndex(x => x.GitHubRepositoryId).IsUnique().HasDatabaseName("ux_github_repositories_github_repository_id");
+            e.HasIndex(x => x.GitHubRepositoryId)
+                .IsUnique()
+                .HasFilter("status = 'connected'")
+                .HasDatabaseName("ux_github_repositories_active_github_id");
             e.HasAlternateKey(x => new { x.Id, x.ProjectId }).HasName("ux_github_repositories_id_project_id");
             e.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ConnectedBy);
@@ -417,6 +425,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.AfterSha).HasColumnName("after_sha").HasMaxLength(40).IsRequired();
             e.Property(x => x.IsForced).HasColumnName("is_forced");
             e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+            e.Property(x => x.PusherName).HasColumnName("pusher_name").HasMaxLength(200);
+            e.Property(x => x.CommitCount).HasColumnName("commit_count");
             e.Property(x => x.ReceivedAt).HasColumnName("received_at");
             e.HasIndex(x => x.DeliveryId).IsUnique().HasDatabaseName("ux_github_pushes_delivery_id");
             // Khoá ngoại tới github_deliveries
@@ -432,6 +442,7 @@ public class AppDbContext : DbContext
             e.HasKey(x => new { x.TaskId, x.CommitId });
             e.Property(x => x.ProjectId).HasColumnName("project_id");
             e.Property(x => x.LinkedBy).HasColumnName("linked_by");
+            e.Property(x => x.LinkSource).HasColumnName("link_source").HasMaxLength(20).IsRequired();
             e.Property(x => x.LinkedAt).HasColumnName("linked_at");
             e.HasIndex(x => x.CommitId).HasDatabaseName("ix_task_commits_commit_id");
             // Khoá ngoại tới tasks

@@ -70,7 +70,7 @@ public class ProjectsController : ControllerBase
     public async Task<ActionResult<ProjectDto>> Update(Guid id, [FromBody] UpdateProjectRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(id, userId, ct);
+        var member = await _access.RequireAnyPermissionAsync(id, userId, ["project.update", "project.rename"], ct);
 
         var project = await _db.Projects.FirstAsync(p => p.Id == id, ct);
         if (request.Name is not null)
@@ -83,7 +83,7 @@ public class ProjectsController : ControllerBase
         project.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
 
-        return Ok(new ProjectDto(project.Id, project.WorkspaceId, project.Code, project.Name, project.Description, "manager", project.CreatedAt));
+        return Ok(new ProjectDto(project.Id, project.WorkspaceId, project.Code, project.Name, project.Description, member.Role, project.CreatedAt));
     }
 
     [HttpGet("{id:guid}/members")]
@@ -105,7 +105,7 @@ public class ProjectsController : ControllerBase
     public async Task<ActionResult<ProjectMemberDto>> AddMember(Guid id, [FromBody] AddProjectMemberRequest request, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(id, userId, ct);
+        await _access.RequirePermissionAsync(id, userId, "member.invite", ct);
 
         var role = request.Role?.Trim().ToLowerInvariant() ?? string.Empty;
         if (role is not ("manager" or "member"))
@@ -138,9 +138,10 @@ public class ProjectsController : ControllerBase
     public async Task<ActionResult> RemoveMember(Guid id, Guid userId, CancellationToken ct)
     {
         var currentUserId = User.UserId() ?? throw ApiException.Unauthorized();
-        await _access.RequireProjectManagerAsync(id, currentUserId, ct);
+        await _access.RequirePermissionAsync(id, currentUserId, "member.remove", ct);
 
         var membership = await _db.ProjectMembers
+            .Include(m => m.User)
             .FirstOrDefaultAsync(m => m.ProjectId == id && m.UserId == userId, ct);
         if (membership is null)
             throw ApiException.NotFound("Người dùng này không phải thành viên của dự án.");
@@ -178,6 +179,7 @@ public class ProjectsController : ControllerBase
             throw ApiException.BadRequest("INVALID_ROLE", "Vai trò phải là manager hoặc member.");
 
         var membership = await _db.ProjectMembers
+            .Include(m => m.User)
             .FirstOrDefaultAsync(m => m.ProjectId == id && m.UserId == userId, ct);
         if (membership is null)
             throw ApiException.NotFound("Người dùng này không phải thành viên của dự án.");

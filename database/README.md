@@ -72,4 +72,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON audit_logs, system_announcements, system
 
 Nếu backend dùng role `qlda_app`: `GRANT SELECT, INSERT, UPDATE, DELETE ON reminder_deliveries TO qlda_app;`
 
+## 006 — Sprint 5: Scrum hoàn chỉnh & tích hợp GitHub
+
+`006_sprint5.sql` cho phép `github_repositories.installation_id` nhận `NULL`, đổi ràng buộc duy nhất `github_repository_id` thành partial unique index `WHERE status = 'connected'` (cho phép kết nối lại sau khi ngắt), thêm `default_branch`, `access_token_encrypted`, `webhook_secret_encrypted`, `last_synced_at`, `last_webhook_at` trên `github_repositories`, thêm `pusher_name`, `commit_count` trên `github_pushes`, và thêm `link_source` trên `task_commits`. **Bắt buộc** chạy bằng superuser trước khi khởi động backend Sprint 5; idempotent:
+
+```powershell
+& 'C:/Program Files/PostgreSQL/18/bin/psql.exe' -h 127.0.0.1 -p 5432 -U postgres -d quanlyduan_dev -v ON_ERROR_STOP=1 -f .\database\006_sprint5.sql
+```
+
 Muốn cho một tài khoản có sẵn làm quản trị viên: `UPDATE users SET system_role = 'admin' WHERE email = 'ten@cnpm.vn';` (giao diện không cho tự nâng quyền).

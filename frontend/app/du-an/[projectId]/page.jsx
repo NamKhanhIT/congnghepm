@@ -14,6 +14,7 @@ import InviteMemberModal, { InvitationList } from '../../../components/InviteMem
 import { useSession } from '../../../components/SessionProvider.jsx';
 import { Drawer } from '../../../components/Bits.jsx';
 import SprintPlanner from '../../../components/SprintPlanner.jsx';
+import GitHubPanel from '../../../components/GitHubPanel.jsx';
 import { ProjectOverview, ProjectReports } from '../../../components/ProjectInsights.jsx';
 import { readStars, sprintRemaining, toggleStar } from '../../../lib/ui.mjs';
 import { useToast } from '../../../components/ToastProvider.jsx';
@@ -25,6 +26,7 @@ import {
   dueMeta,
   formatDateTime,
   initials,
+  moveLabel,
   priorityMeta,
   statusMeta,
   TASK_PRIORITIES,
@@ -59,8 +61,10 @@ export default function ProjectPage({ params }) {
   const [tasks, setTasks] = useState([]);
   const [sprints, setSprints] = useState([]);
   const [repository, setRepository] = useState(null);
-  const [commits, setCommits] = useState([]);
   const [history, setHistory] = useState([]);
+  const [taskCommits, setTaskCommits] = useState([]);
+  const [projectCommits, setProjectCommits] = useState([]);
+  const [confirmDeleteTask, setConfirmDeleteTask] = useState(false);
 
   const [view, setViewState] = useState('overview');
   const [myPerms, setMyPerms] = useState({});
@@ -86,7 +90,9 @@ export default function ProjectPage({ params }) {
   const [openTaskId, setOpenTaskId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showSprint, setShowSprint] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '' });
+  const [form, setForm] = useState({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '', sprintId: '' });
+  const [selectedListIds, setSelectedListIds] = useState([]);
+  const [batchSprintTarget, setBatchSprintTarget] = useState('');
   const [sprintForm, setSprintForm] = useState({ name: '', goal: '', startDate: '', endDate: '' });
   const [showInvite, setShowInvite] = useState(false);
   const [inviteKey, setInviteKey] = useState(0);
@@ -193,24 +199,49 @@ export default function ProjectPage({ params }) {
   }, [focusPanel, openTaskId, tasks]);
 
   useEffect(() => {
-    if (!openTaskId) return;
+    setConfirmDeleteTask(false);
+    setEditForm(null);
+    setEditError('');
+    if (!openTaskId) {
+      setHistory([]);
+      setTaskCommits([]);
+      return undefined;
+    }
     let active = true;
     api.get(`/tasks/${openTaskId}/history`)
       .then((rows) => { if (active) setHistory(rows); })
       .catch(() => { if (active) setHistory([]); });
+    api.get(`/tasks/${openTaskId}/commits`)
+      .then((rows) => { if (active) setTaskCommits(Array.isArray(rows) ? rows : []); })
+      .catch(() => { if (active) setTaskCommits([]); });
+    api.get(`/projects/${projectId}/github/commits`)
+      .then((rows) => { if (active) setProjectCommits(Array.isArray(rows) ? rows : []); })
+      .catch(() => { if (active) setProjectCommits([]); });
     return () => { active = false; };
-  }, [openTaskId, tasks]);
+  }, [openTaskId, projectId]);
 
   const canManage = project?.role === 'manager';
-  const can = (key) => canManage || Boolean(myPerms[key]);
+  const permsLoaded = Object.keys(myPerms).length > 0;
+  const can = (key) => (permsLoaded ? Boolean(myPerms[key]) : canManage);
 
-  // Quyền minh chứng
-  const canUploadEvidence = project?.role === 'manager' || project?.role === 'member';
+  const canApproveTask = can('task.approve');
+  const canChangeTaskStatus = can('task.changeStatus');
+  const canAssignTask = can('task.assign');
+  const canPriorityTask = can('task.priority');
+  const canDeleteTask = can('task.delete');
+  const canAssignSprint = can('sprint.assign') || can('task.sprint');
+  const canEditProjectMeta = can('project.update') || can('project.rename');
+  const canEditSettings = canEditProjectMeta || can('project.settings') || can('project.delete') || can('workspace.moveProject');
+  const canUploadEvidence = can('attachment.upload');
+  const canDeleteEvidence = can('attachment.delete');
+  const canEditTask = openTask
+    ? (can('task.editAll') || ((openTask.createdBy === user?.id || openTask.assigneeId === user?.id) && can('task.edit')))
+    : false;
 
   // Trạng thái có thể chuyển
   const nextStatuses = useMemo(
-    () => (openTask ? allowedTransitions(openTask.status, canManage) : []),
-    [openTask, canManage],
+    () => (openTask && canChangeTaskStatus ? allowedTransitions(openTask.status, canApproveTask) : []),
+    [openTask, canChangeTaskStatus, canApproveTask],
   );
 
   // Lọc công việc
@@ -254,15 +285,19 @@ export default function ProjectPage({ params }) {
     setBusy(true);
     try {
       const body = { title: form.title.trim(), description: form.description.trim() };
-      // Chỉ trưởng dự án gửi ưu tiên, người phụ trách, hạn chót
-      if (canManage) {
+      if (canPriorityTask) {
         body.priority = form.priority;
-        body.assigneeId = form.assigneeId || null;
         body.dueAt = form.dueAt ? fromVnLocalISO(form.dueAt) : null;
+      }
+      if (canAssignTask) {
+        body.assigneeId = form.assigneeId || null;
+      }
+      if (canAssignSprint && form.sprintId) {
+        body.sprintId = form.sprintId;
       }
       const created = await api.post(`/projects/${projectId}/tasks`, body);
       setTasks((current) => [...current, created]);
-      setForm({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '' });
+      setForm({ title: '', description: '', priority: 'medium', assigneeId: '', dueAt: '', sprintId: '' });
       setShowCreate(false);
       push(`Đã tạo ${created.code}`, 'ok');
     } catch (error) {
@@ -294,6 +329,42 @@ export default function ProjectPage({ params }) {
     }
   };
 
+  const updateSprint = async (sprintId, payload) => {
+    if (!payload.name?.trim()) { push('Tên sprint không được để trống.', 'warn'); return false; }
+    setBusy(true);
+    try {
+      const updated = await api.patch(`/sprints/${sprintId}`, {
+        name: payload.name.trim(),
+        goal: (payload.goal ?? '').trim(),
+        startDate: payload.startDate,
+        endDate: payload.endDate,
+      });
+      setSprints((current) => current.map((s) => (s.id === updated.id ? updated : s)));
+      push('Đã cập nhật sprint', 'ok');
+      return true;
+    } catch (error) {
+      push(error.message, 'err');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteSprint = async (sprintId) => {
+    setBusy(true);
+    try {
+      await api.delete(`/sprints/${sprintId}`);
+      push('Đã xoá sprint và đưa công việc về Backlog', 'ok');
+      await load();
+      return true;
+    } catch (error) {
+      push(error.message, 'err');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startSprint = async (sprint) => {
     try {
       await api.post(`/sprints/${sprint.id}/start`);
@@ -304,19 +375,49 @@ export default function ProjectPage({ params }) {
     }
   };
 
-  const completeSprint = async (sprint) => {
-    const remaining = tasks.filter((task) => task.sprintId === sprint.id && task.status !== 'done');
+  const completeSprint = async (sprint, options = { moveUnfinishedTo: 'backlog', targetSprintId: null }) => {
+    const remaining = tasks.filter((task) => task.sprintId === sprint.id && task.status !== 'done').length;
+    setBusy(true);
     try {
-      await api.post(`/sprints/${sprint.id}/complete`);
-      push(
-        remaining.length > 0
-          ? `Đã kết thúc sprint. ${remaining.length} việc chưa xong vẫn được giữ lại để chuyển sang sprint sau.`
-          : 'Đã kết thúc sprint',
-        'ok',
-      );
-      load();
+      await api.post(`/sprints/${sprint.id}/complete`, options);
+      let msg = 'Đã kết thúc sprint';
+      if (remaining > 0) {
+        msg = options?.moveUnfinishedTo === 'backlog'
+          ? `Đã kết thúc sprint và đưa ${remaining} việc còn dở về Backlog.`
+          : options?.moveUnfinishedTo === 'sprint'
+            ? `Đã kết thúc sprint và chuyển ${remaining} việc còn dở sang sprint đã chọn.`
+            : `Đã kết thúc sprint (${remaining} việc còn dở được giữ lại).`;
+      }
+      push(msg, 'ok');
+      await load();
+      return true;
     } catch (error) {
       push(error.message, 'err');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const batchAssignSprint = async (taskIds, sprintId) => {
+    if (!taskIds?.length) return false;
+    setBusy(true);
+    try {
+      const res = await api.post(`/projects/${projectId}/sprints/assign-tasks`, {
+        taskIds,
+        sprintId: sprintId || null,
+      });
+      push(
+        sprintId ? `Đã đưa ${res.updatedCount} công việc vào sprint` : `Đã đưa ${res.updatedCount} công việc về Backlog`,
+        'ok',
+      );
+      await load();
+      return true;
+    } catch (error) {
+      push(error.message, 'err');
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -390,6 +491,17 @@ export default function ProjectPage({ params }) {
     }
   };
 
+  const changeMemberRole = async (member, role) => {
+    try {
+      const updated = await api.patch(`/projects/${projectId}/members/${member.userId}/role`, { role });
+      setMembers((current) => current.map((m) => (m.userId === updated.userId ? updated : m)));
+      push(`Đã đổi vai trò của ${member.fullName} thành ${role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}`, 'ok');
+      if (member.userId === user?.id) load();
+    } catch (error) {
+      push(error.message, 'err');
+    }
+  };
+
   const openEdit = (task) => {
     setEditError('');
     setEditForm({
@@ -398,6 +510,7 @@ export default function ProjectPage({ params }) {
       priority: task.priority,
       assigneeId: task.assigneeId ?? '',
       dueAt: task.dueAt ? toVnLocalISO(task.dueAt) : '',
+      sprintId: task.sprintId ?? '',
     });
   };
 
@@ -415,13 +528,18 @@ export default function ProjectPage({ params }) {
         description: editForm.description.trim(),
         version: openTask.version,
       };
-      // Chỉ trưởng dự án sửa ưu tiên, người phụ trách, hạn chót
-      if (canManage) {
+      if (canPriorityTask) {
         body.priority = editForm.priority;
-        body.assigneeId = editForm.assigneeId || null;
-        body.clearAssignee = !editForm.assigneeId;
         body.dueAt = editForm.dueAt ? fromVnLocalISO(editForm.dueAt) : null;
         body.clearDueDate = !editForm.dueAt;
+      }
+      if (canAssignTask) {
+        body.assigneeId = editForm.assigneeId || null;
+        body.clearAssignee = !editForm.assigneeId;
+      }
+      if (canAssignSprint) {
+        body.sprintId = editForm.sprintId || null;
+        body.clearSprint = !editForm.sprintId;
       }
       const updated = await api.patch(`/tasks/${openTask.id}`, body);
       setTasks((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -435,19 +553,39 @@ export default function ProjectPage({ params }) {
     }
   };
 
-  const loadCommits = async () => {
+  const deleteTask = async (task) => {
+    setBusy(true);
     try {
-      setCommits(await api.get(`/projects/${projectId}/github/commits?unlinked=true`));
+      await api.delete(`/tasks/${task.id}`);
+      setTasks((current) => current.filter((t) => t.id !== task.id));
+      setOpenTaskId(null);
+      setConfirmDeleteTask(false);
+      push(`Đã xoá công việc ${task.code}`, 'ok');
+    } catch (error) {
+      push(error.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const linkTaskCommit = async (taskId, commitId) => {
+    if (!commitId) return;
+    try {
+      const added = await api.post(`/tasks/${taskId}/commits`, { commitId });
+      setTaskCommits((current) => (current.some((c) => c.id === added.id) ? current : [added, ...current]));
+      setTasks((current) => current.map((t) => (t.id === taskId ? { ...t, commitCount: (t.commitCount ?? 0) + 1 } : t)));
+      push('Đã liên kết commit với công việc', 'ok');
     } catch (error) {
       push(error.message, 'err');
     }
   };
 
-  const linkCommit = async (taskId, commitId) => {
+  const unlinkTaskCommit = async (taskId, commitId) => {
     try {
-      await api.post(`/tasks/${taskId}/commits`, { commitId });
-      push('Đã liên kết commit với công việc', 'ok');
-      loadCommits();
+      await api.delete(`/tasks/${taskId}/commits/${commitId}`);
+      setTaskCommits((current) => current.filter((c) => c.id !== commitId));
+      setTasks((current) => current.map((t) => (t.id === taskId ? { ...t, commitCount: Math.max(0, (t.commitCount ?? 1) - 1) } : t)));
+      push('Đã gỡ liên kết commit', 'ok');
     } catch (error) {
       push(error.message, 'err');
     }
@@ -464,10 +602,19 @@ export default function ProjectPage({ params }) {
     );
   }
 
-  const backlog = tasks.filter((task) => !task.sprintId);
+  const backlog = tasks.filter((task) => !task.sprintId && task.status !== 'done');
   const activeSprint = sprints.find((sprint) => sprint.status === 'active') ?? null;
   const reviewCount = tasks.filter((task) => task.status === 'review').length;
   const sprintName = (id) => sprints.find((sprint) => sprint.id === id)?.name ?? null;
+  const assignableSprints = sprints.filter((s) => s.status !== 'completed');
+
+  const toggleListTask = (taskId) => {
+    setSelectedListIds((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
+  };
+  const toggleListAll = () => {
+    if (selectedListIds.length === filteredTasks.length) setSelectedListIds([]);
+    else setSelectedListIds(filteredTasks.map((t) => t.id));
+  };
 
   return (
     <Shell crumbs={[
@@ -483,7 +630,7 @@ export default function ProjectPage({ params }) {
             {activeSprint ? (
               <span className="badge b-ok" title={activeSprint.goal || ''}><span className="dot" /> {activeSprint.name} · {sprintRemaining(activeSprint.endDate)}</span>
             ) : <span className="badge b-neu">Chưa có sprint đang chạy</span>}
-            {canManage && reviewCount > 0 ? (
+            {canApproveTask && reviewCount > 0 ? (
               <button type="button" className="badge b-warn as-btn" onClick={() => { setView('kanban'); setFilters({ ...EMPTY_FILTERS, status: 'review' }); }}>
                 Chờ duyệt ({reviewCount})
               </button>
@@ -507,8 +654,17 @@ export default function ProjectPage({ params }) {
               title={starred ? 'Bỏ gắn sao' : 'Gắn sao để hiện ở thanh bên'} onClick={() => setStarred(toggleStar(projectId).includes(projectId))}>
               <Icon name={starred ? 'star-fill' : 'star'} size="sm" />
             </button>
-            {canManage ? (
-              <button className="btn btn-sm" onClick={() => setShowSettings((value) => !value)}>
+            {canEditSettings ? (
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setShowSettings((value) => {
+                    const next = !value;
+                    if (next) setEditProject({ name: project.name, description: project.description ?? '' });
+                    return next;
+                  });
+                }}
+              >
                 <Icon name="settings" size="sm" /> Cài đặt dự án
               </button>
             ) : null}
@@ -522,7 +678,12 @@ export default function ProjectPage({ params }) {
       </div>
 
       <div className="tabs" role="tablist">
-        {VIEWS.filter((item) => item.value !== 'permissions' || can('member.viewPermissions')).map((item) => (
+        {VIEWS.filter((item) => {
+          if (item.value === 'permissions') return can('member.viewPermissions');
+          if (item.value === 'github') return can('github.view');
+          if (item.value === 'sprint') return can('sprint.view');
+          return true;
+        }).map((item) => (
           <button key={item.value} role="tab" aria-selected={view === item.value} className={`tab${view === item.value ? ' on' : ''}`} onClick={() => setView(item.value)}>
             <Icon name={item.icon} size="sm" /> {item.label}
             {item.value === 'kanban' ? <span className="cnt" title="Việc chưa xong">{tasks.filter((t) => t.status !== 'done').length}</span> : null}
@@ -535,124 +696,131 @@ export default function ProjectPage({ params }) {
 
       {view === 'overview' ? (
         <ProjectOverview project={project} tasks={tasks} members={members} sprints={sprints} repository={repository}
-          onOpenTask={(id) => setOpenTaskId(id)} onGo={setView} canManage={canManage} />
+          onOpenTask={(id) => setOpenTaskId(id)} onGo={setView} canManage={can('sprint.create') || can('sprint.start')} />
       ) : null}
 
       {view === 'reports' ? (
         <ProjectReports project={project} tasks={tasks} members={members} sprints={sprints} />
       ) : null}
 
-      {showSettings && canManage ? (
+      {showSettings && canEditSettings ? (
         <section className="card" ref={settingsRef}>
           <div className="card-h"><div className="card-t"><Icon name="settings" /> Tuỳ biến dự án</div></div>
           <div className="card-b col g16">
-            <div className="fgrid">
-              <div className="field">
-                <label className="lbl" htmlFor="pr-name">Tên dự án<span className="req">*</span></label>
-                <input
-                  id="pr-name"
-                  className="input"
-                  value={editProject?.name ?? project.name}
-                  onChange={(event) => setEditProject({
-                    name: event.target.value,
-                    description: editProject?.description ?? project.description ?? '',
-                  })}
-                />
-              </div>
-              <div className="field">
-                <label className="lbl" htmlFor="pr-code">Mã dự án</label>
-                <input id="pr-code" className="input" value={project.code} disabled />
-                <div className="hint">Mã dự án dùng để nhận diện, không thể đổi tại đây.</div>
-              </div>
-              <div className="field full">
-                <label className="lbl" htmlFor="pr-desc">Mô tả</label>
-                <textarea
-                  id="pr-desc"
-                  className="textarea"
-                  value={editProject?.description ?? project.description ?? ''}
-                  onChange={(event) => setEditProject({
-                    name: editProject?.name ?? project.name,
-                    description: event.target.value,
-                  })}
-                />
-              </div>
-            </div>
-            <div className="row g8 wrap">
-              <button
-                className="btn btn-p"
-                onClick={() => {
-                  setEditProject({ name: project.name, description: project.description ?? '' });
-                  saveProject();
-                }}
-              >
-                <Icon name="check" size="sm" /> Lưu thay đổi
-              </button>
-              <button className="btn" onClick={() => setShowSettings(false)}>Đóng</button>
-            </div>
+            {canEditProjectMeta ? (
+              <>
+                <div className="fgrid">
+                  <div className="field">
+                    <label className="lbl" htmlFor="pr-name">Tên dự án<span className="req">*</span></label>
+                    <input
+                      id="pr-name"
+                      className="input"
+                      value={editProject?.name ?? project.name}
+                      onChange={(event) => setEditProject({
+                        name: event.target.value,
+                        description: editProject?.description ?? project.description ?? '',
+                      })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="lbl" htmlFor="pr-code">Mã dự án</label>
+                    <input id="pr-code" className="input" value={project.code} disabled />
+                    <div className="hint">Mã dự án dùng để nhận diện, không thể đổi tại đây.</div>
+                  </div>
+                  <div className="field full">
+                    <label className="lbl" htmlFor="pr-desc">Mô tả</label>
+                    <textarea
+                      id="pr-desc"
+                      className="textarea"
+                      value={editProject?.description ?? project.description ?? ''}
+                      onChange={(event) => setEditProject({
+                        name: editProject?.name ?? project.name,
+                        description: event.target.value,
+                      })}
+                    />
+                  </div>
+                </div>
+                <div className="row g8 wrap">
+                  <button
+                    className="btn btn-p"
+                    onClick={saveProject}
+                  >
+                    <Icon name="check" size="sm" /> Lưu thay đổi
+                  </button>
+                  <button className="btn" onClick={() => setShowSettings(false)}>Đóng</button>
+                </div>
+              </>
+            ) : null}
 
-            <hr className="sep" />
+            {can('workspace.moveProject') ? (
+              <>
+                <hr className="sep" />
+                <div className="col g12">
+                  <div className="strong">Chuyển dự án sang không gian khác</div>
+                  <p className="hint">
+                    Thành viên không thuộc không gian đích sẽ bị gỡ khỏi dự án và được thông báo.
+                  </p>
+                  <div className="row g8 wrap">
+                    <select
+                      className="select"
+                      style={{ width: 'auto' }}
+                      aria-label="Không gian đích"
+                      value={transfer?.workspaceId ?? ''}
+                      onChange={(event) => setTransfer({
+                        workspaceId: event.target.value,
+                        code: transfer?.code ?? project.code,
+                      })}
+                    >
+                      <option value="">Chọn không gian</option>
+                      {workspaces
+                        .filter((ws) => ws.id !== project.workspaceId)
+                        .map((ws) => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
+                    </select>
+                    <input
+                      className="input"
+                      style={{ width: 140 }}
+                      aria-label="Mã dự án trong không gian mới"
+                      placeholder="Mã dự án mới"
+                      value={transfer?.code ?? project.code}
+                      onChange={(event) => setTransfer({
+                        workspaceId: transfer?.workspaceId ?? '',
+                        code: event.target.value,
+                      })}
+                    />
+                    <button className="btn" disabled={!transfer?.workspaceId} onClick={transferProject}>
+                      <Icon name="swap" size="sm" /> Chuyển dự án
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : null}
 
-            <div className="col g12">
-              <div className="strong">Chuyển dự án sang không gian khác</div>
-              <p className="hint">
-                Thành viên không thuộc không gian đích sẽ bị gỡ khỏi dự án và được thông báo.
-              </p>
-              <div className="row g8 wrap">
-                <select
-                  className="select"
-                  style={{ width: 'auto' }}
-                  aria-label="Không gian đích"
-                  value={transfer?.workspaceId ?? ''}
-                  onChange={(event) => setTransfer({
-                    workspaceId: event.target.value,
-                    code: transfer?.code ?? project.code,
-                  })}
-                >
-                  <option value="">Chọn không gian</option>
-                  {workspaces
-                    .filter((ws) => ws.id !== project.workspaceId)
-                    .map((ws) => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
-                </select>
-                <input
-                  className="input"
-                  style={{ width: 140 }}
-                  aria-label="Mã dự án trong không gian mới"
-                  placeholder="Mã dự án mới"
-                  value={transfer?.code ?? project.code}
-                  onChange={(event) => setTransfer({
-                    workspaceId: transfer?.workspaceId ?? '',
-                    code: event.target.value,
-                  })}
-                />
-                <button className="btn" disabled={!transfer?.workspaceId} onClick={transferProject}>
-                  <Icon name="swap" size="sm" /> Chuyển dự án
-                </button>
-              </div>
-            </div>
-
-            <hr className="sep" />
-
-            <div className="col g12">
-              <div className="strong t-bad">Xoá dự án</div>
-              <p className="hint">
-                Xoá dự án sẽ mất toàn bộ công việc, sprint, minh chứng và lịch sử. Nhập đúng mã dự án
-                <span className="mono strong"> {project.code} </span>
-                để xác nhận.
-              </p>
-              <div className="row g8 wrap">
-                <input
-                  className="input"
-                  style={{ width: 180 }}
-                  aria-label="Mã xác nhận xoá dự án"
-                  placeholder={project.code}
-                  value={deleteCode}
-                  onChange={(event) => setDeleteCode(event.target.value)}
-                />
-                <button className="btn btn-d" disabled={deleteCode.trim().toUpperCase() !== project.code} onClick={deleteProject}>
-                  <Icon name="trash" size="sm" /> Xoá dự án
-                </button>
-              </div>
-            </div>
+            {can('project.delete') ? (
+              <>
+                <hr className="sep" />
+                <div className="col g12">
+                  <div className="strong t-bad">Xoá dự án</div>
+                  <p className="hint">
+                    Xoá dự án sẽ mất toàn bộ công việc, sprint, minh chứng và lịch sử. Nhập đúng mã dự án
+                    <span className="mono strong"> {project.code} </span>
+                    để xác nhận.
+                  </p>
+                  <div className="row g8 wrap">
+                    <input
+                      className="input"
+                      style={{ width: 180 }}
+                      aria-label="Mã xác nhận xoá dự án"
+                      placeholder={project.code}
+                      value={deleteCode}
+                      onChange={(event) => setDeleteCode(event.target.value)}
+                    />
+                    <button className="btn btn-d" disabled={deleteCode.trim().toUpperCase() !== project.code} onClick={deleteProject}>
+                      <Icon name="trash" size="sm" /> Xoá dự án
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : null}
           </div>
         </section>
       ) : null}
@@ -672,30 +840,39 @@ export default function ProjectPage({ params }) {
               </div>
               <div className="field">
                 <label className="lbl" htmlFor="t-pri">Ưu tiên</label>
-                <select id="t-pri" className="select" value={form.priority} disabled={!canManage} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+                <select id="t-pri" className="select" value={form.priority} disabled={!canPriorityTask} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
                   {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label className="lbl" htmlFor="t-assignee">Người phụ trách</label>
-                <select id="t-assignee" className="select" value={form.assigneeId} disabled={!canManage} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+                <select id="t-assignee" className="select" value={form.assigneeId} disabled={!canAssignTask} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
                   <option value="">Chưa giao</option>
                   {members.map((member) => (
                     <option key={member.userId} value={member.userId}>{member.fullName}</option>
                   ))}
                 </select>
               </div>
-              <div className="field full">
+              <div className="field">
+                <label className="lbl" htmlFor="t-sprint">Sprint</label>
+                <select id="t-sprint" className="select" value={form.sprintId} disabled={!canAssignSprint} onChange={(e) => setForm({ ...form, sprintId: e.target.value })}>
+                  <option value="">Backlog (chưa vào sprint)</option>
+                  {assignableSprints.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.status === 'active' ? 'đang chạy' : 'kế hoạch'})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
                 <label className="lbl" htmlFor="t-due">Hạn chót</label>
                 <DateTimeField
                   id="t-due"
                   value={form.dueAt}
-                  disabled={!canManage}
+                  disabled={!canPriorityTask}
                   onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
                 />
               </div>
-              {!canManage ? (
-                <p className="hint field full">Chỉ trưởng dự án mới đặt được ưu tiên, người phụ trách và hạn chót.</p>
+              {(!canPriorityTask || !canAssignTask || !canAssignSprint) ? (
+                <p className="hint field full">Một số trường (ưu tiên, hạn chót, phân công, sprint) bị khoá theo quyền hiện tại của bạn.</p>
               ) : null}
             </div>
           </div>
@@ -753,7 +930,9 @@ export default function ProjectPage({ params }) {
         ) : (
           <TaskBoard
             tasks={filteredTasks}
-            canManage={canManage}
+            canApprove={canApproveTask}
+            canChangeStatus={canChangeTaskStatus}
+            canCreate={can('task.create')}
             onStatusChange={changeStatus}
             onOpen={(task) => setOpenTaskId(task.id)}
             onCreate={() => setShowCreate(true)}
@@ -763,6 +942,37 @@ export default function ProjectPage({ params }) {
 
       {view === 'list' ? (
         <section className="card card-flush" aria-label="Danh sách công việc">
+          {canAssignSprint && selectedListIds.length > 0 ? (
+            <div className="card-h wrap g8" style={{ background: 'var(--primary-50)' }}>
+              <span className="small strong">Đã chọn {selectedListIds.length} công việc</span>
+              <div className="row g8 wrap">
+                <select
+                  className="select"
+                  style={{ width: 'auto' }}
+                  aria-label="Chọn sprint cần gán hàng loạt"
+                  value={batchSprintTarget}
+                  onChange={(e) => setBatchSprintTarget(e.target.value)}
+                >
+                  <option value="">Đưa về Backlog</option>
+                  {assignableSprints.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.status === 'active' ? 'đang chạy' : 'kế hoạch'})</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-p"
+                  disabled={busy}
+                  onClick={async () => {
+                    const ok = await batchAssignSprint(selectedListIds, batchSprintTarget || null);
+                    if (ok) setSelectedListIds([]);
+                  }}
+                >
+                  Áp dụng
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setSelectedListIds([])}>Bỏ chọn</button>
+              </div>
+            </div>
+          ) : null}
           {filteredTasks.length === 0 ? (
             <div className="statebox">
               <div className="ei"><Icon name="filter" size="lg" /></div>
@@ -775,6 +985,16 @@ export default function ProjectPage({ params }) {
               <table className="dt">
                 <thead>
                   <tr>
+                    {canAssignSprint ? (
+                      <th className="ck">
+                        <input
+                          type="checkbox"
+                          checked={filteredTasks.length > 0 && selectedListIds.length === filteredTasks.length}
+                          onChange={toggleListAll}
+                          aria-label="Chọn tất cả công việc"
+                        />
+                      </th>
+                    ) : null}
                     <th>Mã</th><th>Công việc</th><th>Người phụ trách</th><th>Trạng thái</th><th>Ưu tiên</th><th>Hạn</th><th>Sprint</th>
                   </tr>
                 </thead>
@@ -783,14 +1003,29 @@ export default function ProjectPage({ params }) {
                     const meta = statusMeta(task.status);
                     const priority = priorityMeta(task.priority);
                     const due = dueMeta(task.dueAt, task.status);
+                    const checked = selectedListIds.includes(task.id);
                     return (
-                      <tr key={task.id}>
+                      <tr key={task.id} className={checked ? 'sel' : ''}>
+                        {canAssignSprint ? (
+                          <td className="ck">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleListTask(task.id)}
+                              aria-label={`Chọn ${task.code}`}
+                            />
+                          </td>
+                        ) : null}
                         <td className="nw"><span className="mono">{task.code}</span></td>
                         <td className="main">
                           <button type="button" className="btn btn-sm btn-g" style={{ padding: 0, justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setOpenTaskId(task.id)}>
                             <span className="strong ell">{task.title}</span>
                           </button>
-                          <div className="sub clamp2">{task.description || 'Chưa có mô tả.'}</div>
+                          <div className="sub row g8 wrap">
+                            <span className="clamp2">{task.description || 'Chưa có mô tả.'}</span>
+                            {task.attachmentCount > 0 ? <span className="nw"><Icon name="clip" size="sm" /> {task.attachmentCount}</span> : null}
+                            {task.commitCount > 0 ? <span className="nw"><Icon name="git-commit" size="sm" /> {task.commitCount}</span> : null}
+                          </div>
                         </td>
                         <td className="nw">
                           {task.assigneeName ? (
@@ -818,16 +1053,25 @@ export default function ProjectPage({ params }) {
         <SprintPlanner
           sprints={sprints}
           tasks={tasks}
-          canManage={canManage}
+          perms={{
+            create: can('sprint.create'),
+            edit: can('sprint.edit'),
+            start: can('sprint.start'),
+            complete: can('sprint.complete'),
+            assign: canAssignSprint,
+          }}
           busy={busy}
           sprintForm={sprintForm}
           setSprintForm={setSprintForm}
           showCreate={showSprint}
           setShowCreate={setShowSprint}
           onCreate={createSprint}
+          onUpdate={updateSprint}
+          onDelete={deleteSprint}
           onStart={startSprint}
           onComplete={completeSprint}
           onAssign={assignSprint}
+          onBatchAssign={batchAssignSprint}
           onOpenTask={setOpenTaskId}
         />
       ) : null}
@@ -848,10 +1092,23 @@ export default function ProjectPage({ params }) {
                       </span>
                     </div>
                     <div className="c row g8">
-                      <span className={`badge ${member.role === 'manager' ? 'b-info' : 'b-neu'}`}>
-                        {member.role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}
-                      </span>
-                      {canManage ? (
+                      {can('member.changeRole') ? (
+                        <select
+                          className="select"
+                          style={{ width: 'auto' }}
+                          aria-label={`Vai trò của ${member.fullName}`}
+                          value={member.role}
+                          onChange={(e) => changeMemberRole(member, e.target.value)}
+                        >
+                          <option value="manager">Trưởng dự án</option>
+                          <option value="member">Thành viên</option>
+                        </select>
+                      ) : (
+                        <span className={`badge ${member.role === 'manager' ? 'b-info' : 'b-neu'}`}>
+                          {member.role === 'manager' ? 'Trưởng dự án' : 'Thành viên'}
+                        </span>
+                      )}
+                      {can('member.remove') ? (
                         <button className="btn btn-sm btn-do" onClick={() => removeMember(member)}>Gỡ</button>
                       ) : null}
                     </div>
@@ -861,7 +1118,7 @@ export default function ProjectPage({ params }) {
             </div>
           </section>
 
-          {canManage ? (
+          {can('member.invite') ? (
             <section className="card">
               <div className="card-h"><div className="card-t"><Icon name="user-plus" /> Mời thành viên</div></div>
               <div className="card-b col g12">
@@ -876,7 +1133,7 @@ export default function ProjectPage({ params }) {
             </section>
           ) : null}
 
-          {canManage ? (
+          {can('member.invite') ? (
             <section className="card">
               <div className="card-h"><div className="card-t"><Icon name="mail" /> Lời mời đã gửi</div></div>
               <div className="card-b">
@@ -891,80 +1148,24 @@ export default function ProjectPage({ params }) {
         <section className="card">
           <div className="card-h"><div className="card-t"><Icon name="shield" /> Phân quyền thành viên</div></div>
           <div className="card-b">
-            <PermissionMatrix projectId={projectId} canManage={canManage} />
+            <PermissionMatrix projectId={projectId} canManage={can('member.managePermissions')} onChanged={load} />
           </div>
         </section>
       ) : null}
 
       {view === 'github' ? (
-        <div className="col g16">
-          <section className="card">
-            <div className="card-h">
-              <div className="card-t"><Icon name="link" /> Repository GitHub</div>
-              {repository ? <span className={`badge ${repository.status === 'connected' ? 'b-ok' : 'b-neu'}`}>{repository.status === 'connected' ? 'Đã kết nối' : 'Đã ngắt kết nối'}</span> : null}
-            </div>
-            <div className="card-b col g12">
-              {repository ? (
-                <>
-                  <a className="strong" href={repository.htmlUrl} target="_blank" rel="noreferrer noopener">{repository.fullName}</a>
-                  <div className="small muted">Installation #{repository.installationId} · Repository #{repository.githubRepositoryId}</div>
-                </>
-              ) : (
-                <div className="statebox">
-                  <div className="ei"><Icon name="plug" size="lg" /></div>
-                  <h3>Chưa liên kết repository</h3>
-                  <p>Liên kết để commit có mã task (ví dụ DA-007) được tự động gắn vào công việc.</p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-h">
-              <div className="card-t"><Icon name="history" /> Commit chưa liên kết</div>
-              <button className="btn btn-sm" onClick={loadCommits}>
-                <Icon name="refresh" size="sm" /> Tải lại
-              </button>
-            </div>
-            <div className="card-b">
-              {commits.length === 0 ? (
-                <div className="statebox">
-                  <div className="ei"><Icon name="history" size="lg" /></div>
-                  <h3>Chưa có commit</h3>
-                  <p>Commit sẽ xuất hiện sau khi webhook push được gửi tới máy chủ.</p>
-                </div>
-              ) : (
-                <ul className="lst">
-                  {commits.map((commit) => (
-                    <li key={commit.id} className="li" style={{ '--cols': 'minmax(0,1fr) 220px' }}>
-                      <div className="c">
-                        <a className="ttl ell" href={commit.htmlUrl} target="_blank" rel="noreferrer noopener" style={{ display: 'block' }}>{commit.message.split('\n')[0]}</a>
-                        <div className="sub mono ell">{commit.sha.slice(0, 10)} · {commit.authorName ?? 'Không rõ'} · {formatDateTime(commit.committedAt)}</div>
-                      </div>
-                      <div className="c">
-                        {commit.linked ? (
-                          <span className="badge b-ok">Đã liên kết</span>
-                        ) : (
-                          <select
-                            className="select"
-                            aria-label="Liên kết commit với công việc"
-                            defaultValue=""
-                            onChange={(event) => {
-                              if (event.target.value) linkCommit(event.target.value, commit.id);
-                            }}
-                          >
-                            <option value="">Chọn công việc</option>
-                            {tasks.map((task) => <option key={task.id} value={task.id}>{task.code}: {task.title}</option>)}
-                          </select>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-        </div>
+        <GitHubPanel
+          projectId={projectId}
+          projectCode={project.code}
+          repository={repository}
+          tasks={tasks}
+          perms={{
+            connect: can('github.connect'),
+            linkCommit: can('github.linkCommit'),
+          }}
+          onRepositoryChanged={load}
+          onOpenTask={(id) => setOpenTaskId(id)}
+        />
       ) : null}
 
       {showInvite ? (
@@ -1014,7 +1215,7 @@ export default function ProjectPage({ params }) {
                   <p className="hint">
                     {openTask.status === 'done'
                       ? 'Công việc đã hoàn thành, không mở lại được trong phạm vi MVP.'
-                      : 'Bạn không có quyền chuyển trạng thái từ bước này. Chỉ trưởng dự án mới xác nhận hoàn thành hoặc trả lại.'}
+                      : 'Bạn không có quyền chuyển trạng thái từ bước này.'}
                   </p>
                 ) : (
                   <div className="moveto">
@@ -1024,8 +1225,9 @@ export default function ProjectPage({ params }) {
                         type="button"
                         className="btn btn-sm btn-s"
                         onClick={() => changeStatus(openTask, target)}
+                        title={`Chuyển sang ${statusMeta(target).label}`}
                       >
-                        {statusMeta(target).label}
+                        {moveLabel(openTask.status, target)}
                       </button>
                     ))}
                   </div>
@@ -1035,12 +1237,31 @@ export default function ProjectPage({ params }) {
               <div className="col g8">
                 <div className="row-b">
                   <div className="lbl">Chỉnh sửa công việc</div>
-                  {editForm ? null : (
-                    <button className="btn btn-sm" onClick={() => openEdit(openTask)}>
-                      <Icon name="edit" size="sm" /> Sửa
-                    </button>
-                  )}
+                  <div className="row g8">
+                    {!editForm && canEditTask ? (
+                      <button className="btn btn-sm" onClick={() => openEdit(openTask)}>
+                        <Icon name="edit" size="sm" /> Sửa
+                      </button>
+                    ) : null}
+                    {canDeleteTask ? (
+                      <button className="btn btn-sm btn-do" onClick={() => setConfirmDeleteTask((v) => !v)}>
+                        <Icon name="trash" size="sm" /> Xoá việc
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
+
+                {confirmDeleteTask ? (
+                  <div className="banner" style={{ borderColor: 'var(--bad)', background: 'var(--surface-2)' }}>
+                    <div className="row-b wrap g8">
+                      <span className="small">Xoá vĩnh viễn công việc này kèm minh chứng, nhắc việc và lịch sử?</span>
+                      <div className="row g8">
+                        <button type="button" className="btn btn-sm" onClick={() => setConfirmDeleteTask(false)}>Huỷ</button>
+                        <button type="button" className="btn btn-sm btn-d" disabled={busy} onClick={() => deleteTask(openTask)}>Xác nhận xoá</button>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
 
                 {editForm ? (
                   <div className="col g12">
@@ -1062,7 +1283,7 @@ export default function ProjectPage({ params }) {
                           id="e-pri"
                           className="select"
                           value={editForm.priority}
-                          disabled={!canManage}
+                          disabled={!canPriorityTask}
                           onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
                         >
                           {TASK_PRIORITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -1074,7 +1295,7 @@ export default function ProjectPage({ params }) {
                           id="e-assignee"
                           className="select"
                           value={editForm.assigneeId}
-                          disabled={!canManage}
+                          disabled={!canAssignTask}
                           onChange={(e) => setEditForm({ ...editForm, assigneeId: e.target.value })}
                         >
                           <option value="">Chưa giao</option>
@@ -1083,18 +1304,33 @@ export default function ProjectPage({ params }) {
                           ))}
                         </select>
                       </div>
-                      <div className="field full">
+                      <div className="field">
+                        <label className="lbl" htmlFor="e-sprint">Sprint</label>
+                        <select
+                          id="e-sprint"
+                          className="select"
+                          value={editForm.sprintId}
+                          disabled={!canAssignSprint}
+                          onChange={(e) => setEditForm({ ...editForm, sprintId: e.target.value })}
+                        >
+                          <option value="">Backlog (chưa vào sprint)</option>
+                          {sprints.map((s) => (
+                            <option key={s.id} value={s.id} disabled={s.status === 'completed' && s.id !== openTask.sprintId}>{s.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
                         <label className="lbl" htmlFor="e-due">Hạn chót</label>
                         <DateTimeField
                           id="e-due"
                           value={editForm.dueAt}
-                          disabled={!canManage}
+                          disabled={!canPriorityTask}
                           onChange={(e) => setEditForm({ ...editForm, dueAt: e.target.value })}
                         />
                       </div>
                     </div>
-                    {!canManage ? (
-                      <p className="hint">Chỉ trưởng dự án mới đổi được ưu tiên, người phụ trách và hạn chót.</p>
+                    {(!canPriorityTask || !canAssignTask || !canAssignSprint) ? (
+                      <p className="hint">Một số trường (ưu tiên, hạn chót, phân công, sprint) bị khoá theo quyền hiện tại của bạn.</p>
                     ) : null}
                     <div className="row g8">
                       <button className="btn btn-p" disabled={busy} onClick={saveEdit}>Lưu thay đổi</button>
@@ -1110,14 +1346,75 @@ export default function ProjectPage({ params }) {
               <EvidencePanel
                 taskId={openTask.id}
                 canUpload={openTask.status !== 'done' && canUploadEvidence}
-                canDelete={canManage}
+                canDelete={canDeleteEvidence}
                 onChanged={load}
               />
               </div>
 
               <hr className="sep" />
 
-              <ReminderPanel taskId={openTask.id} disabled={openTask.status === 'done'} />
+              <div className="col g8" aria-label="Commit liên kết">
+                <div className="row-b wrap g8">
+                  <div className="lbl row g6"><Icon name="git-commit" size="sm" /> Commit liên kết ({taskCommits.length})</div>
+                  {can('github.linkCommit') && projectCommits.length > 0 ? (
+                    <select
+                      className="select"
+                      style={{ width: 'auto', maxWidth: 260 }}
+                      aria-label="Gắn thêm commit vào công việc"
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) linkTaskCommit(openTask.id, e.target.value);
+                      }}
+                    >
+                      <option value="">+ Gắn commit từ repo…</option>
+                      {projectCommits
+                        .filter((pc) => !taskCommits.some((tc) => tc.id === pc.id))
+                        .map((pc) => (
+                          <option key={pc.id} value={pc.id}>
+                            {pc.sha.slice(0, 7)} · {pc.message.split('\n')[0].slice(0, 45)}
+                          </option>
+                        ))}
+                    </select>
+                  ) : null}
+                </div>
+                {taskCommits.length === 0 ? (
+                  <p className="small muted">Chưa có commit nào gắn với công việc này.</p>
+                ) : (
+                  <ul className="lst">
+                    {taskCommits.map((commit) => (
+                      <li key={commit.id} className="li" style={{ '--cols': 'minmax(0,1fr) auto' }}>
+                        <div className="c">
+                          <a className="ttl ell" href={commit.htmlUrl} target="_blank" rel="noreferrer noopener" style={{ display: 'block' }}>
+                            {commit.message.split('\n')[0]}
+                          </a>
+                          <div className="sub row g8 wrap">
+                            <span className="mono">{commit.sha.slice(0, 7)}</span>
+                            <span>{commit.authorName ?? 'Không rõ'}</span>
+                            <span>{formatDateTime(commit.committedAt)}</span>
+                            <span className="badge b-neu">
+                              {commit.linkSource === 'webhook' ? 'Webhook' : commit.linkSource === 'sync' ? 'Đồng bộ' : 'Thủ công'}
+                            </span>
+                          </div>
+                        </div>
+                        {can('github.linkCommit') ? (
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-do"
+                            title="Gỡ liên kết commit"
+                            onClick={() => unlinkTaskCommit(openTask.id, commit.id)}
+                          >
+                            <Icon name="x" size="sm" />
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <hr className="sep" />
+
+              <ReminderPanel taskId={openTask.id} disabled={openTask.status === 'done' || !can('reminder.manage')} />
 
               <hr className="sep" />
 

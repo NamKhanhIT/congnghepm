@@ -5,12 +5,16 @@ export const dynamic = 'force-dynamic';
 
 async function proxy(request, context) {
   const { path } = await context.params;
-  if (!path?.length || path.some((part) => !/^[a-zA-Z0-9_-]+$/.test(part))) {
+  if (!path?.length || path.some((part) => !/^[a-zA-Z0-9_.-]+$/.test(part) || part === '.' || part === '..')) {
     return new Response(null, { status: 400 });
   }
 
   const headers = new Headers();
-  for (const name of ['content-type', 'cookie', 'x-csrf-token', 'origin', 'if-none-match']) {
+  // Kèm header webhook GitHub để backend kiểm tra chữ ký HMAC
+  for (const name of [
+    'content-type', 'cookie', 'x-csrf-token', 'origin', 'if-none-match',
+    'x-hub-signature-256', 'x-github-event', 'x-github-delivery', 'x-github-hook-id', 'user-agent',
+  ]) {
     if (request.headers.has(name)) headers.set(name, request.headers.get(name));
   }
 

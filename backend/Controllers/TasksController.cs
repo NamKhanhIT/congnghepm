@@ -58,16 +58,23 @@ public class TasksController : ControllerBase
             .OrderBy(t => t.Number)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(t => new TaskDto(
-                t.Id, t.ProjectId, t.SprintId, t.Number, "", t.Title, t.Description,
-                t.Status, t.Priority, t.AssigneeId, t.AssigneeMembership!.User!.FullName, t.CreatedBy,
-                t.DueAt, t.CompletedAt, t.CreatedAt, t.UpdatedAt, t.Version))
+            .Select(t => new
+            {
+                t.Id, t.ProjectId, t.SprintId, t.Number, t.Title, t.Description,
+                t.Status, t.Priority, t.AssigneeId, AssigneeName = t.AssigneeMembership!.User!.FullName, t.CreatedBy,
+                t.DueAt, t.CompletedAt, t.CreatedAt, t.UpdatedAt, t.Version,
+                AttachmentCount = _db.TaskAttachments.Count(a => a.TaskId == t.Id),
+                CommitCount = _db.TaskCommits.Count(tc => tc.TaskId == t.Id)
+            })
             .ToListAsync(ct);
 
         var code = await _db.Projects.AsNoTracking()
             .Where(p => p.Id == projectId).Select(p => p.Code).FirstAsync(ct);
 
-        var items = rows.Select(t => t with { Code = $"{code}-{t.Number}" }).ToList();
+        var items = rows.Select(t => new TaskDto(
+            t.Id, t.ProjectId, t.SprintId, t.Number, $"{code}-{t.Number}", t.Title, t.Description,
+            t.Status, t.Priority, t.AssigneeId, t.AssigneeName, t.CreatedBy,
+            t.DueAt, t.CompletedAt, t.CreatedAt, t.UpdatedAt, t.Version, t.AttachmentCount, t.CommitCount)).ToList();
         return Ok(new TaskListResponse(items, page, pageSize, total));
     }
 
@@ -99,34 +106,24 @@ public class TasksController : ControllerBase
             .ThenBy(x => x.Task.Number)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new ProjectTaskDto(
-                new TaskDto(
-                    x.Task.Id, x.Task.ProjectId, x.Task.SprintId, x.Task.Number, "",
-                    x.Task.Title, x.Task.Description, x.Task.Status, x.Task.Priority,
-                    x.Task.AssigneeId, "", x.Task.CreatedBy, x.Task.DueAt, x.Task.CompletedAt,
-                    x.Task.CreatedAt, x.Task.UpdatedAt, x.Task.Version),
-                x.ProjectCode, x.ProjectName))
+            .Select(x => new
+            {
+                x.Task,
+                x.ProjectCode,
+                x.ProjectName,
+                AttachmentCount = _db.TaskAttachments.Count(a => a.TaskId == x.Task.Id),
+                CommitCount = _db.TaskCommits.Count(tc => tc.TaskId == x.Task.Id)
+            })
             .ToListAsync(ct);
-
-        // Gán tên người phụ trách và mã task
-        var codes = await _db.Projects.AsNoTracking()
-            .Where(p => rows.Select(r => r.Task.ProjectId).Contains(p.Id))
-            .Select(p => new { p.Id, p.Code })
-            .ToDictionaryAsync(x => x.Id, x => x.Code, ct);
 
         var names = await _db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => u.FullName)
             .FirstAsync(ct);
 
-        var items = rows.Select(r => r with
-        {
-            Task = r.Task with
-            {
-                Code = $"{codes.GetValueOrDefault(r.Task.ProjectId, "")}-{r.Task.Number}",
-                AssigneeName = names
-            }
-        }).ToList();
+        var items = rows.Select(r => new ProjectTaskDto(
+            ToDto(r.Task, r.ProjectCode, names, r.AttachmentCount, r.CommitCount),
+            r.ProjectCode, r.ProjectName)).ToList();
 
         return Ok(new MyTaskListResponse(items, page, pageSize, total));
     }
@@ -143,13 +140,13 @@ public class TasksController : ControllerBase
 
         var priority = (request.Priority ?? "medium").Trim().ToLowerInvariant();
         if (!Priorities.Contains(priority))
-            throw ApiException.BadRequest("INVALID_PRIORITY", "Ưu tiên phải là low, medium hoặc high.");
+            throw ApiException.BadRequest("INVALID_PRIORITY", "Ưu tiên phải là thấp, trung bình hoặc cao.");
 
         // Người được giao phải là thành viên dự án
         if (request.AssigneeId is not null)
             await RequireProjectMemberAsync(projectId, request.AssigneeId.Value, ct);
 
-        // Kiểm tra quyền phân công, ưu tiên, hạn chót
+        // Kiểm tra quyền phân công, ưu tiên, hạn chót, sprint
         if (request.AssigneeId is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.assign", ct))
             throw ApiException.Forbidden("Bạn không có quyền phân công công việc.");
         // Ưu tiên mặc định không cần quyền
@@ -157,6 +154,12 @@ public class TasksController : ControllerBase
             throw ApiException.Forbidden("Bạn không có quyền đặt ưu tiên cho công việc.");
         if (request.DueAt is not null && !await _access.HasPermissionAsync(projectId, userId, member.Role, "task.priority", ct))
             throw ApiException.Forbidden("Bạn không có quyền đặt hạn chót cho công việc.");
+        if (request.SprintId is not null)
+        {
+            if (!await _access.HasAnyPermissionAsync(projectId, userId, member.Role, ["task.sprint", "sprint.assign"], ct))
+                throw ApiException.Forbidden("Bạn không có quyền gán công việc vào Sprint.");
+            await RequireAssignableSprintAsync(projectId, request.SprintId.Value, ct);
+        }
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
@@ -167,6 +170,7 @@ public class TasksController : ControllerBase
         var task = new TaskItem
         {
             ProjectId = projectId,
+            SprintId = request.SprintId,
             Number = number,
             Title = title,
             Description = request.Description?.Trim() ?? string.Empty,
@@ -205,14 +209,11 @@ public class TasksController : ControllerBase
     public async Task<ActionResult<TaskDto>> Get(Guid id, CancellationToken ct)
     {
         var userId = User.UserId() ?? throw ApiException.Unauthorized();
-        var task = await _db.Tasks.AsNoTracking()
-            .Include(t => t.AssigneeMembership).ThenInclude(m => m!.User)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+        var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
         if (task is null) throw ApiException.NotFound("Không tìm thấy task.");
         await _access.RequireProjectMemberAsync(task.ProjectId, userId, ct);
 
-        var code = await _db.Projects.AsNoTracking().Where(p => p.Id == task.ProjectId).Select(p => p.Code).FirstAsync(ct);
-        return Ok(ToDto(task, code, task.AssigneeMembership?.User?.FullName));
+        return Ok(await LoadTaskDtoAsync(_db, id, ct));
     }
 
     [HttpPatch("tasks/{id:guid}")]
@@ -222,24 +223,23 @@ public class TasksController : ControllerBase
         var task = await _db.Tasks.Include(t => t.AssigneeMembership).ThenInclude(m => m!.User).FirstOrDefaultAsync(t => t.Id == id, ct);
         if (task is null) throw ApiException.NotFound("Không tìm thấy task.");
         var member = await _access.RequireProjectMemberAsync(task.ProjectId, userId, ct);
-        var isManager = member.Role == "manager";
 
         // Kiểm tra quyền sửa
         var canEditAny = await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.editAll", ct);
+        var canEditOwn = await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.edit", ct);
         var isOwn = task.CreatedBy == userId || task.AssigneeId == userId;
-        if (!canEditAny && !isOwn && !await _access.HasPermissionAsync(task.ProjectId, userId, member.Role, "task.edit", ct))
+        if (!canEditAny && !(isOwn && canEditOwn))
             throw ApiException.Forbidden("Bạn không có quyền sửa công việc này.");
 
-        // Kiểm tra quyền phân công, ưu tiên, hạn chót
-        var touchesManagerFields =
-            request.AssigneeId is not null || request.Priority is not null || request.DueAt is not null
-            || request.ClearAssignee || request.ClearDueDate;
-        if (touchesManagerFields)
+        // Kiểm tra quyền phân công, ưu tiên, hạn chót, sprint
+        if (request.AssigneeId is not null || request.ClearAssignee)
+            await RequirePermissionAsync(task.ProjectId, userId, member.Role, "task.assign", ct);
+        if (request.Priority is not null || request.DueAt is not null || request.ClearDueDate)
+            await RequirePermissionAsync(task.ProjectId, userId, member.Role, "task.priority", ct);
+        if (request.SprintId is not null || request.ClearSprint)
         {
-            if (request.AssigneeId is not null || request.ClearAssignee)
-                await RequirePermissionAsync(task.ProjectId, userId, member.Role, "task.assign", ct);
-            if (request.Priority is not null || request.DueAt is not null || request.ClearDueDate)
-                await RequirePermissionAsync(task.ProjectId, userId, member.Role, "task.priority", ct);
+            if (!await _access.HasAnyPermissionAsync(task.ProjectId, userId, member.Role, ["task.sprint", "sprint.assign"], ct))
+                throw ApiException.Forbidden("Bạn không có quyền gán công việc vào Sprint.");
         }
 
         var previousAssignee = task.AssigneeId;
@@ -259,7 +259,7 @@ public class TasksController : ControllerBase
             task.Priority = priority;
         }
 
-        // Gỡ người phụ trách / hạn chót
+        // Gỡ người phụ trách / hạn chót / sprint
         if (request.ClearAssignee) task.AssigneeId = null;
         else if (request.AssigneeId is not null)
         {
@@ -270,6 +270,13 @@ public class TasksController : ControllerBase
         if (request.ClearDueDate) task.DueAt = null;
         else if (request.DueAt is not null) task.DueAt = request.DueAt.Value.ToUniversalTime();
 
+        if (request.ClearSprint) task.SprintId = null;
+        else if (request.SprintId is not null)
+        {
+            await RequireAssignableSprintAsync(task.ProjectId, request.SprintId.Value, ct);
+            task.SprintId = request.SprintId;
+        }
+
         // Cập nhật theo version
         var affected = await _db.Tasks
             .Where(t => t.Id == id && t.Version == request.Version)
@@ -278,6 +285,7 @@ public class TasksController : ControllerBase
                 .SetProperty(t => t.Description, task.Description)
                 .SetProperty(t => t.Priority, task.Priority)
                 .SetProperty(t => t.AssigneeId, task.AssigneeId)
+                .SetProperty(t => t.SprintId, task.SprintId)
                 .SetProperty(t => t.DueAt, task.DueAt)
                 .SetProperty(t => t.UpdatedAt, DateTimeOffset.UtcNow)
                 .SetProperty(t => t.Version, t => t.Version + 1), ct);
@@ -307,9 +315,40 @@ public class TasksController : ControllerBase
             await _db.SaveChangesAsync(ct);
         }
 
-        var updated = await _db.Tasks.AsNoTracking().Include(t => t.AssigneeMembership).ThenInclude(m => m!.User).FirstAsync(t => t.Id == id, ct);
-        var code = await _db.Projects.AsNoTracking().Where(p => p.Id == task.ProjectId).Select(p => p.Code).FirstAsync(ct);
-        return Ok(ToDto(updated, code, updated.AssigneeMembership?.User?.FullName));
+        return Ok(await LoadTaskDtoAsync(_db, id, ct));
+    }
+
+    [HttpDelete("tasks/{id:guid}")]
+    // Xoá công việc và toàn bộ dữ liệu phụ thuộc của công việc
+    public async Task<IActionResult> Delete(Guid id, [FromServices] FileStorageService storage, CancellationToken ct)
+    {
+        var userId = User.UserId() ?? throw ApiException.Unauthorized();
+        var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (task is null) throw ApiException.NotFound("Không tìm thấy task.");
+        await _access.RequirePermissionAsync(task.ProjectId, userId, "task.delete", ct);
+
+        var attachmentPaths = await _db.TaskAttachments
+            .AsNoTracking()
+            .Where(a => a.TaskId == id)
+            .Select(a => a.StoragePath)
+            .ToListAsync(ct);
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await _db.TaskAttachments.Where(a => a.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.ReminderDeliveries.Where(d => d.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.TaskStatusHistories.Where(h => h.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.TaskCommits.Where(tc => tc.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.TaskReminders.Where(r => r.TaskId == id).ExecuteDeleteAsync(ct);
+        await _db.Notifications.Where(n => n.TargetKind == "task" && n.TargetId == id).ExecuteDeleteAsync(ct);
+        await _db.Tasks.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+
+        storage.DeleteFolder(FileStorageService.TaskFolder(task.ProjectId, id));
+        foreach (var path in attachmentPaths)
+        {
+            try { storage.Delete(path); } catch { }
+        }
+        return NoContent();
     }
 
     [HttpPost("tasks/{id:guid}/status")]
@@ -393,8 +432,7 @@ public class TasksController : ControllerBase
             "task", task.Id, task.ProjectId, userId);
         await _db.SaveChangesAsync(ct);
 
-        var updated = await _db.Tasks.AsNoTracking().Include(t => t.AssigneeMembership).ThenInclude(m => m!.User).FirstAsync(t => t.Id == id, ct);
-        return Ok(ToDto(updated, code, updated.AssigneeMembership?.User?.FullName));
+        return Ok(await LoadTaskDtoAsync(_db, id, ct));
     }
 
     [HttpGet("tasks/{id:guid}/history")]
@@ -443,7 +481,10 @@ public class TasksController : ControllerBase
         var connection = _db.Database.GetDbConnection();
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "UPDATE projects SET next_task_number = next_task_number + 1 WHERE id = @id RETURNING next_task_number - 1";
+            // Tự khớp với số lớn nhất đang có nếu bộ đếm bị lệch (vd. dữ liệu seed)
+            "UPDATE projects SET next_task_number = GREATEST(next_task_number, " +
+            "(SELECT COALESCE(MAX(t.number), 0) + 1 FROM tasks t WHERE t.project_id = @id)) + 1 " +
+            "WHERE id = @id RETURNING next_task_number - 1";
         var id = command.CreateParameter();
         id.ParameterName = "@id";
         id.Value = projectId;
@@ -472,8 +513,43 @@ public class TasksController : ControllerBase
     private static bool RequiresManager(string current, string next)
         => (current, next) is ("review", "done") or ("review", "doing");
 
-    private static TaskDto ToDto(TaskItem task, string projectCode, string? assigneeName) => new(
+    private async Task RequireAssignableSprintAsync(Guid projectId, Guid sprintId, CancellationToken ct)
+    {
+        var sprint = await _db.Sprints.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sprintId, ct);
+        if (sprint is null || sprint.ProjectId != projectId)
+            throw ApiException.BadRequest("SPRINT_NOT_IN_PROJECT", "Sprint phải thuộc cùng dự án với công việc.");
+        if (sprint.Status == "completed")
+            throw ApiException.Conflict("SPRINT_COMPLETED", "Không thể đưa công việc vào Sprint đã kết thúc.");
+    }
+
+    internal static async Task<TaskDto> LoadTaskDtoAsync(AppDbContext db, Guid taskId, CancellationToken ct)
+    {
+        var row = await (
+            from t in db.Tasks.AsNoTracking()
+            join p in db.Projects.AsNoTracking() on t.ProjectId equals p.Id
+            where t.Id == taskId
+            select new
+            {
+                t.Id, t.ProjectId, t.SprintId, t.Number, ProjectCode = p.Code,
+                t.Title, t.Description, t.Status, t.Priority, t.AssigneeId,
+                AssigneeName = t.AssigneeMembership!.User!.FullName, t.CreatedBy,
+                t.DueAt, t.CompletedAt, t.CreatedAt, t.UpdatedAt, t.Version,
+                AttachmentCount = db.TaskAttachments.Count(a => a.TaskId == t.Id),
+                CommitCount = db.TaskCommits.Count(tc => tc.TaskId == t.Id)
+            })
+            .FirstAsync(ct);
+
+        return new TaskDto(
+            row.Id, row.ProjectId, row.SprintId, row.Number, $"{row.ProjectCode}-{row.Number}",
+            row.Title, row.Description, row.Status, row.Priority, row.AssigneeId, row.AssigneeName,
+            row.CreatedBy, row.DueAt, row.CompletedAt, row.CreatedAt, row.UpdatedAt, row.Version,
+            row.AttachmentCount, row.CommitCount);
+    }
+
+    private static TaskDto ToDto(
+        TaskItem task, string projectCode, string? assigneeName, int attachmentCount = 0, int commitCount = 0) => new(
         task.Id, task.ProjectId, task.SprintId, task.Number, $"{projectCode}-{task.Number}",
         task.Title, task.Description, task.Status, task.Priority, task.AssigneeId, assigneeName,
-        task.CreatedBy, task.DueAt, task.CompletedAt, task.CreatedAt, task.UpdatedAt, task.Version);
+        task.CreatedBy, task.DueAt, task.CompletedAt, task.CreatedAt, task.UpdatedAt, task.Version,
+        attachmentCount, commitCount);
 }

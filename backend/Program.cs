@@ -1,14 +1,27 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using QuanLyDuAn.Api.Data;
 using QuanLyDuAn.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var storageRoot = builder.Configuration["Storage:Root"] ?? "storage";
+var dpKeysPath = Path.IsPathRooted(storageRoot)
+    ? Path.Combine(storageRoot, "dpkeys")
+    : Path.Combine(AppContext.BaseDirectory, storageRoot, "dpkeys");
+Directory.CreateDirectory(dpKeysPath);
+
+builder.Services.AddDataProtection()
+    .SetApplicationName("QuanLyDuAn")
+    .PersistKeysToFileSystem(new DirectoryInfo(dpKeysPath));
+
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddHttpClient();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddSingleton<SecretProtector>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccessService>();
 builder.Services.AddScoped<GitHubWebhookService>();
@@ -98,9 +111,27 @@ app.Use(async (context, next) =>
     {
         await ApiResults.ErrorAsync(context, error);
     }
+    catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && pg.SqlState is "42703" or "42P01")
+    {
+        app.Logger.LogError(ex, "Thiếu bảng hoặc cột trong PostgreSQL khi ghi dữ liệu (SqlState={SqlState}).", pg.SqlState);
+        if (!context.Response.HasStarted)
+            await ApiResults.ErrorAsync(context, 503, "SCHEMA_OUTDATED", "Cơ sở dữ liệu chưa cập nhật schema mới nhất (cần chạy database/006_sprint5.sql).");
+    }
     catch (DbUpdateException)
     {
         await ApiResults.ErrorAsync(context, 409, "CONFLICT", "Thao tác xung đột với dữ liệu hiện có. Hãy tải lại và thử lại.");
+    }
+    catch (Npgsql.PostgresException ex) when (ex.SqlState is "42703" or "42P01")
+    {
+        app.Logger.LogError(ex, "Thiếu bảng hoặc cột trong PostgreSQL (SqlState={SqlState}).", ex.SqlState);
+        if (!context.Response.HasStarted)
+            await ApiResults.ErrorAsync(context, 503, "SCHEMA_OUTDATED", "Cơ sở dữ liệu chưa cập nhật schema mới nhất (cần chạy database/006_sprint5.sql).");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Lỗi không mong đợi tại {Path}", context.Request.Path);
+        if (!context.Response.HasStarted)
+            await ApiResults.ErrorAsync(context, 500, "INTERNAL_ERROR", "Máy chủ gặp sự cố khi xử lý yêu cầu.");
     }
 });
 

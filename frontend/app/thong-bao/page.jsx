@@ -20,6 +20,7 @@ const KIND = {
   taskDueSoon: { icon: 'hourglass', label: 'Sắp đến hạn' },
   taskOverdue: { icon: 'seal-warn', label: 'Quá hạn' },
   attachmentAdded: { icon: 'clip', label: 'Minh chứng' },
+  commitLinked: { icon: 'git-commit', label: 'Commit GitHub' },
   projectInvitation: { icon: 'mail', label: 'Lời mời' },
   invitationAccepted: { icon: 'user-check', label: 'Lời mời' },
   roleChanged: { icon: 'badge-check', label: 'Vai trò' },
